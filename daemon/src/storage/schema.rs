@@ -6,7 +6,10 @@ use rusqlite_migration::{M, Migrations, SchemaVersion};
 
 use super::{Error, Result};
 
-const MIGRATION_LIST: &[M<'static>] = &[M::up(include_str!("../../migrations/001_initial.sql"))];
+pub(super) const MIGRATION_LIST: &[M<'static>] = &[
+    M::up(include_str!("../../migrations/001_initial.sql")),
+    M::up(include_str!("../../migrations/002_pinned.sql")),
+];
 
 pub(super) const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATION_LIST);
 pub(super) const SCHEMA_VERSION: usize = MIGRATION_LIST.len();
