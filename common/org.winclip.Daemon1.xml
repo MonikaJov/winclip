@@ -13,7 +13,8 @@
   change adds org.winclip.Daemon2 alongside it, so older frontends keep working.
 
   Every frontend (GNOME extension, future X11 app, future KDE integration) talks to the
-  daemon only through this interface. Business rules (dedup, limits) live in the daemon.
+  daemon only through this interface. Business rules (dedup, limits, pinning) live in the
+  daemon.
 
   Conventions:
   - Item IDs are unsigned 64-bit integers (t). 0 is never a valid ID.
@@ -26,6 +27,12 @@
       has_html   b  true if a text/html version is stored
       copied_at  x  last time this content was copied (re-copying updates it)
     Lists are ordered newest first.
+
+  Pinning:
+  - Pinned items are never removed by a limit (MaxItems, MaxAgeDays, MaxItemBytes) or by
+    ClearHistory. Only DeleteItem removes them. MaxItems counts unpinned items only.
+  - GetHistory and Search return pinned and unpinned items together; GetPinnedIds says
+    which ones are pinned.
 
   Errors (D-Bus error names):
   - org.winclip.Daemon1.Error.NotFound         no item with that ID
@@ -45,6 +52,7 @@
     <!--
       Store a new clipboard item, or, if the same plain text is already stored, move it
       to the top (updates copied_at and replaces its HTML) and return its existing ID.
+      A pinned item stays pinned.
       text must not be empty (InvalidArgument), even when html is set.
       text + html combined, in UTF-8 bytes, must not exceed MaxItemBytes (TooLarge).
       Emits HistoryChanged.
@@ -68,13 +76,36 @@
       <arg name="html" type="s" direction="out"/>
     </method>
 
-    <!-- Fails with NotFound if the ID doesn't exist. Emits HistoryChanged. -->
+    <!-- Also removes pinned items. Fails with NotFound if the ID doesn't exist.
+         Emits HistoryChanged. -->
     <method name="DeleteItem">
       <arg name="id" type="t" direction="in"/>
     </method>
 
-    <!-- Delete every item. Emits HistoryChanged. -->
+    <!-- Delete every unpinned item. Emits HistoryChanged. -->
     <method name="ClearHistory"/>
+
+    <!--
+      Pin an item. Does nothing if it's already pinned. Fails with NotFound if the ID
+      doesn't exist. Emits HistoryChanged if the item wasn't pinned.
+    -->
+    <method name="PinItem">
+      <arg name="id" type="t" direction="in"/>
+    </method>
+
+    <!--
+      Make a pinned item a normal one again. The limits apply to it right away, so an item
+      that's too old or too far down the list is removed. Does nothing if it isn't pinned.
+      Fails with NotFound if the ID doesn't exist. Emits HistoryChanged if it was pinned.
+    -->
+    <method name="UnpinItem">
+      <arg name="id" type="t" direction="in"/>
+    </method>
+
+    <!-- IDs of all pinned items, in no particular order. -->
+    <method name="GetPinnedIds">
+      <arg name="ids" type="at" direction="out"/>
+    </method>
 
     <!--
       Case-insensitive substring match on the plain text. Same ordering and limit
@@ -87,8 +118,9 @@
     </method>
 
     <!--
-      The stored history changed (item added, moved to top, deleted, cleared, or trimmed
-      by a limit). Frontends should re-fetch with GetHistory.
+      The stored history changed (item added, moved to top, deleted, pinned, unpinned,
+      cleared, or trimmed by a limit). Frontends should re-fetch with GetHistory and
+      GetPinnedIds.
     -->
     <signal name="HistoryChanged"/>
 
@@ -98,11 +130,11 @@
       Setting a value outside its allowed range fails with InvalidArgs and changes nothing.
     -->
 
-    <!-- Maximum number of stored items; oldest are removed first.
+    <!-- Maximum number of unpinned items; oldest are removed first.
          Range 1-1000. Default 25. -->
     <property name="MaxItems" type="u" access="readwrite"/>
 
-    <!-- Items older than this many days are removed.
+    <!-- Unpinned items older than this many days are removed.
          Range 0-3650; 0 = no age limit. Default 0. -->
     <property name="MaxAgeDays" type="u" access="readwrite"/>
 
