@@ -1,55 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+mod convert;
+mod daemon;
 mod error;
 #[cfg(test)]
 mod tests;
+mod thumbnails;
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use zbus::object_server::SignalEmitter;
-use zbus::zvariant::Value;
-use zbus::{Connection, fdo, interface};
+use zbus::{fdo, interface};
 
-use crate::storage::{self, ItemDetails, ItemKind, ItemSummary, Storage};
+use crate::storage::Storage;
+use convert::{Details, Summary, to_details, to_summaries};
+pub use daemon::trim;
 pub use error::Error;
+pub use thumbnails::make_missing as make_missing_thumbnails;
 
 pub const BUS_NAME: &str = "org.winclip.Daemon";
 pub const OBJECT_PATH: &str = "/org/winclip/Daemon1";
 
-type Summary = (u64, String, bool, i64);
-type Details = (u64, HashMap<&'static str, Value<'static>>);
-
 pub struct Daemon {
     storage: Arc<Mutex<Storage>>,
-}
-
-impl Daemon {
-    #[must_use]
-    pub fn new(storage: Storage) -> Self {
-        Self {
-            storage: Arc::new(Mutex::new(storage)),
-        }
-    }
-
-    async fn with_storage<T, F>(&self, work: F) -> Result<T, Error>
-    where
-        T: Send + 'static,
-        F: FnOnce(&mut Storage) -> storage::Result<T> + Send + 'static,
-    {
-        let storage = Arc::clone(&self.storage);
-        let result = tokio::task::spawn_blocking(move || work(&mut lock(&storage)))
-            .await
-            .map_err(|e| Error::Failed(e.to_string()))?;
-        Ok(result?)
-    }
-
-    async fn notify_if(changed: bool, emitter: &SignalEmitter<'_>) -> zbus::Result<()> {
-        if changed {
-            Self::history_changed(emitter).await?;
-        }
-        Ok(())
-    }
+    thumbnails: thumbnails::Queue,
 }
 
 #[interface(name = "org.winclip.Daemon1", spawn = false)]
@@ -75,6 +49,19 @@ impl Daemon {
         let id = self.with_storage(move |s| s.add_files(&uris)).await?;
         Self::history_changed(&emitter).await?;
         Ok(id)
+    }
+
+    async fn add_image(
+        &self,
+        png: Vec<u8>,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> Result<u64, Error> {
+        let added = self.with_storage(move |s| s.add_image(&png)).await?;
+        Self::history_changed(&emitter).await?;
+        if added.needs_thumbnail {
+            self.thumbnails.push(added.path, emitter.into_owned());
+        }
+        Ok(added.id)
     }
 
     async fn list_items(&self, limit: u32) -> Result<Vec<Details>, Error> {
@@ -193,45 +180,25 @@ impl Daemon {
     }
 
     #[zbus(property)]
+    async fn max_image_bytes(&self) -> fdo::Result<u32> {
+        Ok(self.with_storage(|s| s.max_image_bytes()).await?)
+    }
+
+    #[zbus(property)]
+    async fn set_max_image_bytes(
+        &self,
+        value: u32,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<()> {
+        let removed = self
+            .with_storage(move |s| s.set_max_image_bytes(value))
+            .await?;
+        Ok(Self::notify_if(removed > 0, &emitter).await?)
+    }
+
+    #[zbus(property)]
     #[expect(clippy::unused_self, reason = "zbus properties take &self")]
     fn version(&self) -> String {
         env!("CARGO_PKG_VERSION").to_owned()
     }
-}
-
-pub async fn trim(connection: &Connection) -> Result<(), Error> {
-    let iface = connection
-        .object_server()
-        .interface::<_, Daemon>(OBJECT_PATH)
-        .await?;
-    let removed = iface.get().await.with_storage(Storage::trim).await?;
-    Daemon::notify_if(removed > 0, iface.signal_emitter()).await?;
-    Ok(())
-}
-
-fn lock(storage: &Mutex<Storage>) -> MutexGuard<'_, Storage> {
-    storage.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn to_summaries(items: Vec<ItemSummary>) -> Vec<Summary> {
-    items
-        .into_iter()
-        .map(|i| (i.id, i.preview, i.has_html, i.copied_at))
-        .collect()
-}
-
-fn to_details(item: ItemDetails) -> Details {
-    let kind = match item.kind {
-        ItemKind::Text => "text",
-        ItemKind::Files => "files",
-    };
-    let fields = HashMap::from([
-        ("preview", Value::from(item.summary.preview)),
-        ("has_html", Value::from(item.summary.has_html)),
-        ("copied_at", Value::from(item.summary.copied_at)),
-        ("pinned", Value::from(item.pinned)),
-        ("kind", Value::from(kind)),
-        ("uris", Value::from(item.uris)),
-    ]);
-    (item.summary.id, fields)
 }

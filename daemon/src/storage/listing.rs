@@ -41,14 +41,16 @@ impl Storage {
     pub fn list_items(&self, limit: u32) -> Result<Vec<ItemDetails>> {
         let limit = sql_limit(limit);
         let mut stmt = self.conn.prepare(
-            "SELECT id, substr(text, 1, ?1), html IS NOT NULL, copied_at, pinned, kind, uris
+            "SELECT id, substr(text, 1, ?1), html IS NOT NULL, copied_at, pinned, kind, uris,
+                    text_hash
              FROM items
              ORDER BY seq DESC
              LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![PREVIEW_CHARS, limit], |row| {
-            let kind: String = row.get(5)?;
+            let kind = ItemKind::from_db(&row.get::<_, String>(5)?);
             let uris: Option<String> = row.get(6)?;
+            let hash: Vec<u8> = row.get(7)?;
             Ok(ItemDetails {
                 summary: ItemSummary {
                     id: row.get(0)?,
@@ -57,16 +59,19 @@ impl Storage {
                     copied_at: row.get(3)?,
                 },
                 pinned: row.get(4)?,
-                kind: if kind == "files" {
-                    ItemKind::Files
-                } else {
-                    ItemKind::Text
-                },
+                kind,
                 uris: uris
                     .unwrap_or_default()
                     .lines()
                     .map(str::to_owned)
                     .collect(),
+                image: (kind == ItemKind::Image)
+                    .then(|| self.image_path(&hash))
+                    .flatten(),
+                thumbnail: (kind == ItemKind::Image)
+                    .then(|| self.thumbnail_path(&hash))
+                    .flatten()
+                    .filter(|path| path.exists()),
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

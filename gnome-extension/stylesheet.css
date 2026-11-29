@@ -36,6 +36,10 @@
     icon-size: 16px;
 }
 
+.winclip-thumbnail {
+    icon-size: 64px;
+}
+
 .winclip-missing StLabel {
     color: #888888;
 }

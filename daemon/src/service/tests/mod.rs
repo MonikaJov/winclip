@@ -2,6 +2,7 @@
 
 mod copied_files;
 mod errors;
+mod images;
 mod methods;
 mod pinning;
 mod properties;
@@ -25,6 +26,7 @@ use crate::storage::Storage;
 trait Daemon1 {
     fn add_item(&self, text: &str, html: &str) -> zbus::Result<u64>;
     fn add_files(&self, uris: &[&str]) -> zbus::Result<u64>;
+    fn add_image(&self, png: &[u8]) -> zbus::Result<u64>;
     fn list_items(
         &self,
         limit: u32,
@@ -59,12 +61,20 @@ trait Daemon1 {
     #[zbus(property)]
     fn set_max_item_bytes(&self, value: u32) -> zbus::Result<()>;
     #[zbus(property)]
+    fn max_image_bytes(&self) -> zbus::Result<u32>;
+    #[zbus(property)]
+    fn set_max_image_bytes(&self, value: u32) -> zbus::Result<()>;
+    #[zbus(property)]
     fn version(&self) -> zbus::Result<String>;
 }
 
 async fn connect() -> (Connection, Daemon1Proxy<'static>) {
+    connect_to(Storage::open_in_memory().unwrap()).await
+}
+
+async fn connect_to(storage: Storage) -> (Connection, Daemon1Proxy<'static>) {
     let (server_end, client_end) = UnixStream::pair().unwrap();
-    let daemon = Daemon::new(Storage::open_in_memory().unwrap());
+    let daemon = Daemon::new(storage);
     let (server, client) = tokio::try_join!(
         connection::Builder::unix_stream(server_end)
             .server(Guid::generate())

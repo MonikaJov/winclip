@@ -37,6 +37,7 @@ Selecting text without copying (middle-click paste) must **not** add anything.
 - [ ] Pinned items are still pinned after logging out and back in
 - [ ] The popup is readable in both the light and the dark style (Settings → Appearance)
 - [ ] With an empty history the popup says "Clipboard history is empty"
+- [ ] **Esc** and **Super+V** close the popup
 
 ## Copied files
 
@@ -48,7 +49,16 @@ Selecting text without copying (middle-click paste) must **not** add anything.
       Files pastes the file
 - [ ] A copied file that was then deleted is greyed out with "(no longer exists)"
 - [ ] A link copied in a browser is saved as text, not as a file
-- [ ] **Esc** and **Super+V** close the popup
+
+## Images
+
+- [ ] A screenshot (Print Screen) and a browser's **Copy Image** are saved and shown as
+      thumbnails; a wide screenshot keeps its shape, with space above and below
+- [ ] Text copied in LibreOffice is saved as text, not as an image
+- [ ] Picking an image pastes it into LibreOffice Writer and a browser text field; the
+      image stays a single entry and moves to the top
+- [ ] Deleting an image item removes its two files from `~/.local/share/winclip/images/`
+- [ ] Lowering **Largest image (MB)** removes bigger unpinned images
 
 ## Shortcut
 

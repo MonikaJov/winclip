@@ -46,3 +46,28 @@ fn upgrading_from_0_1_keeps_items_as_unpinned_text() {
     assert_eq!(items[0].summary.preview, "kept");
     assert_eq!((items[0].pinned, items[0].kind), (false, ItemKind::Text));
 }
+
+#[test]
+fn upgrading_to_images_keeps_items_and_never_reuses_ids() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("winclip");
+    fs::create_dir(&dir).unwrap();
+    let mut conn = Connection::open(dir.join(DB_FILE_NAME)).unwrap();
+    Migrations::from_slice(&MIGRATION_LIST[..3])
+        .to_latest(&mut conn)
+        .unwrap();
+    conn.execute_batch(
+        "INSERT INTO items (seq, text, text_hash, copied_at, kind, uris)
+             VALUES (1, '/tmp/a', x'01', 0, 'files', 'file:///tmp/a');
+         INSERT INTO items (seq, text, text_hash, copied_at) VALUES (2, 'gone', x'02', 0);
+         DELETE FROM items WHERE seq = 2;",
+    )
+    .unwrap();
+    drop(conn);
+
+    let mut s = Storage::open(&dir).unwrap();
+    let items = s.list_items(0).unwrap();
+    assert_eq!((items.len(), items[0].kind), (1, ItemKind::Files));
+    assert_eq!(items[0].uris, ["file:///tmp/a"]);
+    assert_eq!(s.add_item("new", None).unwrap(), 3);
+}

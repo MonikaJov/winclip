@@ -4,7 +4,7 @@ use std::ops::RangeInclusive;
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::{Error, Result};
+use super::{Error, Result, Storage};
 
 pub(super) const SECONDS_PER_DAY: i64 = 86_400;
 
@@ -30,6 +30,12 @@ pub(super) const MAX_ITEM_BYTES: Setting = Setting {
     key: "MaxItemBytes",
     default: 1024 * 1024,
     range: 1024..=10 * 1024 * 1024,
+};
+
+pub(super) const MAX_IMAGE_BYTES: Setting = Setting {
+    key: "MaxImageBytes",
+    default: 10 * 1024 * 1024,
+    range: 1024 * 1024..=50 * 1024 * 1024,
 };
 
 pub(super) fn get(conn: &Connection, setting: &Setting) -> Result<u32> {
@@ -67,6 +73,7 @@ pub(super) fn trim(conn: &Connection, now: i64) -> Result<usize> {
     let max_items = get(conn, &MAX_ITEMS)?;
     let max_age_days = get(conn, &MAX_AGE_DAYS)?;
     let max_item_bytes = get(conn, &MAX_ITEM_BYTES)?;
+    let max_image_bytes = get(conn, &MAX_IMAGE_BYTES)?;
 
     let mut removed = conn.execute(
         "DELETE FROM items WHERE NOT pinned AND id NOT IN
@@ -88,5 +95,49 @@ pub(super) fn trim(conn: &Connection, now: i64) -> Result<usize> {
                + COALESCE(length(CAST(uris AS BLOB)), 0) > ?1",
         [max_item_bytes],
     )?;
+    removed += conn.execute(
+        "DELETE FROM items WHERE NOT pinned AND kind = 'image' AND image_bytes > ?1",
+        [max_image_bytes],
+    )?;
     Ok(removed)
+}
+
+impl Storage {
+    pub fn max_items(&self) -> Result<u32> {
+        get(&self.conn, &MAX_ITEMS)
+    }
+
+    pub fn max_age_days(&self) -> Result<u32> {
+        get(&self.conn, &MAX_AGE_DAYS)
+    }
+
+    pub fn max_item_bytes(&self) -> Result<u32> {
+        get(&self.conn, &MAX_ITEM_BYTES)
+    }
+
+    pub fn max_image_bytes(&self) -> Result<u32> {
+        get(&self.conn, &MAX_IMAGE_BYTES)
+    }
+
+    pub fn set_max_items(&mut self, value: u32) -> Result<usize> {
+        self.set_limit(&MAX_ITEMS, value)
+    }
+
+    pub fn set_max_age_days(&mut self, value: u32) -> Result<usize> {
+        self.set_limit(&MAX_AGE_DAYS, value)
+    }
+
+    pub fn set_max_item_bytes(&mut self, value: u32) -> Result<usize> {
+        self.set_limit(&MAX_ITEM_BYTES, value)
+    }
+
+    pub fn set_max_image_bytes(&mut self, value: u32) -> Result<usize> {
+        self.set_limit(&MAX_IMAGE_BYTES, value)
+    }
+
+    fn set_limit(&mut self, setting: &Setting, value: u32) -> Result<usize> {
+        let removed = set(&mut self.conn, setting, value, (self.now)())?;
+        self.remove_unused_images()?;
+        Ok(removed)
+    }
 }

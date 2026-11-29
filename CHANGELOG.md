@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- Images (screenshots, "Copy Image" in a browser) are saved and shown as thumbnails;
+  picking one pastes the picture
+- New setting: Largest image (MB), 10 MB by default
+- Fixed: text copied in LibreOffice wasn't saved
+- Your history is converted to a new format the first time 0.5.0 runs, and older
+  versions can't read it afterwards
+
 ## 0.4.0
 
 - Files copied in the Files app are saved too, shown with an icon and their names

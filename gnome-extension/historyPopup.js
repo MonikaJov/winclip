@@ -82,8 +82,9 @@ class HistoryPopup extends ModalDialog.ModalDialog {
 
     _createRow(item) {
         const isFiles = item.kind === 'files';
+        const isImage = item.kind === 'image';
         const label = new St.Label({
-            text: isFiles ? filesLabel(item.uris) : item.preview.replace(/\s+/g, ' ').trim() || '(whitespace)',
+            text: rowText(item),
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.CENTER,
             x_expand: true,
@@ -98,6 +99,16 @@ class HistoryPopup extends ModalDialog.ModalDialog {
         }) : null;
         if (fileIcon)
             content.add_child(fileIcon);
+        if (isImage) {
+            const thumbnail = item.thumbnailPath
+                ? {gicon: new Gio.FileIcon({file: Gio.File.new_for_path(item.thumbnailPath)})}
+                : {icon_name: 'image-x-generic-symbolic'};
+            content.add_child(new St.Icon({
+                ...thumbnail,
+                style_class: 'winclip-thumbnail',
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
         content.add_child(label);
         if (item.pinned) {
             content.add_child(new St.Icon({
@@ -179,6 +190,14 @@ class HistoryPopup extends ModalDialog.ModalDialog {
         this._render(item.id)?.grab_key_focus();
     }
 });
+
+function rowText(item) {
+    if (item.kind === 'files')
+        return filesLabel(item.uris);
+    if (item.kind === 'image')
+        return '';
+    return item.preview.replace(/\s+/g, ' ').trim() || '(whitespace)';
+}
 
 function filesLabel(uris) {
     const first = Gio.File.new_for_uri(uris[0]).get_basename();

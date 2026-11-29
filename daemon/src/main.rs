@@ -32,6 +32,10 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .build()
         .await?;
 
+    if let Err(e) = service::make_missing_thumbnails(&connection).await {
+        eprintln!("winclip-daemon: catching up on thumbnails failed: {e}");
+    }
+
     let mut terminate = signal(SignalKind::terminate())?;
     let mut trim_timer = tokio::time::interval(TRIM_INTERVAL);
     loop {

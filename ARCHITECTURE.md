@@ -40,8 +40,9 @@ packaging/         Flatpak, AUR, .deb (not started)
 
 ### `winclip-daemon` (Rust)
 
-- Owns the SQLite database (`~/.local/share/winclip/history.db`) and, from Phase 1.5,
-  cached image files (`~/.local/share/winclip/images/`, content-hash filenames).
+- Owns the SQLite database (`~/.local/share/winclip/history.db`) and the image files
+  (`~/.local/share/winclip/images/`): each image and a 128×128 thumbnail, named by a
+  hash of the content, readable only by the user.
 - Exposes the session D-Bus service `org.winclip.Daemon` (interface
   `org.winclip.Daemon1`). This is the seam every
   frontend talks to:
@@ -50,6 +51,9 @@ packaging/         Flatpak, AUR, .deb (not started)
   - Pinning (0.2.0): `PinItem`, `UnpinItem`, `GetPinnedIds`.
   - Copied files (0.4.0): `AddFiles(uris)`, and `ListItems`, which returns each item's
     details (kind, pinned, file URIs) in one call.
+  - Images (0.5.0): `AddImage(png)`, the `MaxImageBytes` limit, and `image_path` /
+    `thumbnail_path` in `ListItems`. The daemon makes the thumbnails, so frontends only
+    show small ready-made pictures and never decode untrusted images themselves.
   - Signal: `HistoryChanged`.
   - The full spec is [`common/org.winclip.Daemon1.xml`](common/org.winclip.Daemon1.xml).
 - Applies all business rules in one place so every frontend behaves the same: dedup,

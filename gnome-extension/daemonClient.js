@@ -20,13 +20,18 @@ export class DaemonClient {
     }
 
     addItem(text, html) {
-        if (text.includes('\0') || html.includes('\0'))
+        if (text.includes('\0'))
             return;
-        this._save('AddItem', new GLib.Variant('(ss)', [text, html]));
+        const safeHtml = html.includes('\0') ? '' : html;
+        this._save('AddItem', new GLib.Variant('(ss)', [text, safeHtml]));
     }
 
     addFiles(uris) {
         this._save('AddFiles', new GLib.Variant('(as)', [uris]));
+    }
+
+    addImage(png) {
+        this._save('AddImage', new GLib.Variant('(ay)', [png]));
     }
 
     _save(method, args) {
@@ -44,9 +49,12 @@ export class DaemonClient {
     async getHistory() {
         const [items] = await this._call('ListItems', new GLib.Variant('(u)', [0]), '(a(ta{sv}))');
         return items.map(([id, fields]) => {
-            const {preview, pinned, kind, uris} = Object.fromEntries(
+            const {
+                preview, pinned, kind, uris,
+                image_path: imagePath, thumbnail_path: thumbnailPath,
+            } = Object.fromEntries(
                 Object.entries(fields).map(([key, value]) => [key, value.recursiveUnpack()]));
-            return {id, preview, pinned, kind, uris};
+            return {id, preview, pinned, kind, uris, imagePath, thumbnailPath};
         });
     }
 

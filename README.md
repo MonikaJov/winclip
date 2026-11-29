@@ -3,8 +3,7 @@
 Clipboard history for Linux, like Win+V on Windows. Press **Super+V**, pick something
 you copied earlier and paste it again.
 
-**Status:** early development. Text and copied files work on GNOME 46 and 50 (Wayland).
-Images are planned.
+**Status:** early development. Text, copied files and images work on GNOME 46 and 50 (Wayland).
 
 How it works: [ARCHITECTURE.md](ARCHITECTURE.md). Want to help? See
 [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -67,7 +66,7 @@ The daemon doesn't autostart. It starts the first time the extension needs it.
 
 ## Usage
 
-Copy text or files as usual. To reuse something:
+Copy text, files or images as usual. To reuse something:
 
 | Key | Action |
 |---|---|
@@ -92,6 +91,10 @@ the files into a file manager (Files, the desktop) and their paths everywhere el
 are shown as "no longer exists". Only files on this computer are saved, not network
 locations.
 
+Images, such as screenshots or a browser's **Copy Image**, are saved too and shown as
+thumbnails. Picking one pastes the picture. If the clipboard has text as well, WinClip
+saves the text.
+
 Pasting text from the history gives **plain text**: GNOME 46 doesn't let extensions offer
 formatted (HTML) and plain text at the same time.
 
@@ -108,7 +111,8 @@ Open **Extensions** → WinClip's gear icon, or run
   Super). Backspace restores Super+V.
 - **Paste automatically** (on by default): when off, picking an item only copies it.
 - **Items to keep** (default 25), **Keep items for (days)** (default 0 = no age limit),
-  **Largest item (KB)** (default 1024).
+  **Largest item (KB)** (default 1024, for text and file lists), **Largest image (MB)**
+  (default 10).
 
 Lowering a limit **permanently deletes** the unpinned items that no longer fit.
 
@@ -132,7 +136,10 @@ guarantee**. Don't rely on it for high-stakes secrets until stronger protections
 
 Your history is private from other user accounts and from most sandboxed (Flatpak/Snap)
 apps, but **any regular program running as you can read it**, as can sandboxed apps that
-were given access to your home folder. See the security model in
+were given access to your home folder. Images are kept as separate files in
+`~/.local/share/winclip/images/`, readable only by you. Deleting an image deletes its
+file, but like any deleted file it can stay readable on the disk until that space is
+reused. See the security model in
 [ARCHITECTURE.md](ARCHITECTURE.md#security-model) for details.
 
 ## Troubleshooting
