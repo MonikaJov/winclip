@@ -9,8 +9,10 @@ const TEXT_MIMETYPES = ['text/plain;charset=utf-8', 'UTF8_STRING', 'text/plain']
 const HTML_MIMETYPE = 'text/html';
 const FILES_MIMETYPES = ['text/uri-list', 'x-special/gnome-copied-files'];
 const LOCAL_FILE_PREFIX = 'file:///';
+const IMAGE_MIMETYPE = 'image/png';
 
 const MAX_READ_BYTES = 10 * 1024 * 1024;
+const MAX_IMAGE_READ_BYTES = 50 * 1024 * 1024;
 
 export class ClipboardWatcher {
     constructor(onCopy) {
@@ -61,8 +63,11 @@ export class ClipboardWatcher {
         }
 
         const textMimetype = TEXT_MIMETYPES.find(m => mimetypes.includes(m));
-        if (!textMimetype)
+        if (!textMimetype) {
+            if (mimetypes.includes(IMAGE_MIMETYPE))
+                await this._readImage(readId);
             return;
+        }
 
         const textBytes = await this._transfer(textMimetype);
         if (!textBytes || readId !== this._latestRead)
@@ -72,21 +77,27 @@ export class ClipboardWatcher {
         if (readId !== this._latestRead)
             return;
 
-        const text = new TextDecoder('utf-8').decode(textBytes);
+        const text = trimNul(new TextDecoder('utf-8').decode(textBytes));
         if (text)
             this._onCopy({text, html: decodeHtml(htmlBytes)});
     }
 
-    _transfer(mimetype) {
+    async _readImage(readId) {
+        const png = await this._transfer(IMAGE_MIMETYPE, MAX_IMAGE_READ_BYTES);
+        if (png && png.length > 0 && readId === this._latestRead)
+            this._onCopy({image: png});
+    }
+
+    _transfer(mimetype, maxBytes = MAX_READ_BYTES) {
         const stream = Gio.MemoryOutputStream.new_resizable();
         return new Promise((resolve, reject) => {
-            this._selection.transfer_async(CLIPBOARD, mimetype, MAX_READ_BYTES + 1, stream,
+            this._selection.transfer_async(CLIPBOARD, mimetype, maxBytes + 1, stream,
                 this._cancellable, (selection, result) => {
                     try {
                         selection.transfer_finish(result);
                         stream.close(null);
                         const bytes = stream.steal_as_bytes().get_data() ?? new Uint8Array();
-                        resolve(bytes.length > MAX_READ_BYTES ? null : bytes);
+                        resolve(bytes.length > maxBytes ? null : bytes);
                     } catch (e) {
                         if (e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                             resolve(null);
@@ -114,8 +125,13 @@ function decodeHtml(data) {
     if (!data || data.length === 0)
         return '';
     if (data.length >= 2 && data[0] === 0xff && data[1] === 0xfe)
-        return new TextDecoder('utf-16le').decode(data.subarray(2));
+        return trimNul(new TextDecoder('utf-16le').decode(data.subarray(2)));
     if (data.length >= 2 && data[0] === 0xfe && data[1] === 0xff)
-        return new TextDecoder('utf-16be').decode(data.subarray(2));
-    return new TextDecoder('utf-8').decode(data);
+        return trimNul(new TextDecoder('utf-16be').decode(data.subarray(2)));
+    return trimNul(new TextDecoder('utf-8').decode(data));
+}
+
+// Some apps (LibreOffice, for one) end their data with a NUL, which D-Bus strings can't carry.
+function trimNul(text) {
+    return text.replace(/\0+$/, '');
 }

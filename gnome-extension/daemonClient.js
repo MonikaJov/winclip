@@ -20,13 +20,18 @@ export class DaemonClient {
     }
 
     addItem(text, html) {
-        if (text.includes('\0') || html.includes('\0'))
+        if (text.includes('\0'))
             return;
-        this._save('AddItem', new GLib.Variant('(ss)', [text, html]));
+        const safeHtml = html.includes('\0') ? '' : html;
+        this._save('AddItem', new GLib.Variant('(ss)', [text, safeHtml]));
     }
 
     addFiles(uris) {
         this._save('AddFiles', new GLib.Variant('(as)', [uris]));
+    }
+
+    addImage(png) {
+        this._save('AddImage', new GLib.Variant('(ay)', [png]));
     }
 
     _save(method, args) {

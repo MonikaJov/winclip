@@ -18,9 +18,11 @@ export default class WinClipExtension extends Extension {
         this._settings = this.getSettings();
         this._daemon = new DaemonClient();
         this._paster = new Paster();
-        this._watcher = new ClipboardWatcher(({text, html, files}) => {
+        this._watcher = new ClipboardWatcher(({text, html, files, image}) => {
             if (files)
                 this._daemon.addFiles(files);
+            else if (image)
+                this._daemon.addImage(image);
             else
                 this._daemon.addItem(text, html);
         });
