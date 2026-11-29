@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -12,6 +13,7 @@ import {Paster} from './paster.js';
 import {Shortcut} from './shortcut.js';
 
 const FILES_MIMETYPE = 'x-special/gnome-copied-files';
+const IMAGE_MIMETYPE = 'image/png';
 
 export default class WinClipExtension extends Extension {
     enable() {
@@ -90,9 +92,12 @@ export default class WinClipExtension extends Extension {
         const clipboard = St.Clipboard.get_default();
         try {
             const autoPaste = this._settings?.get_boolean('auto-paste');
-            // GNOME 46 and 50 offer one format at a time: file managers get files, and
-            // everything else gets their paths as text (editors ignore copied files).
-            if (item.kind === 'files' && (!autoPaste || this._paster.targetIsFileManager())) {
+            if (item.kind === 'image') {
+                const png = await loadFile(item.imagePath);
+                clipboard.set_content(St.ClipboardType.CLIPBOARD, IMAGE_MIMETYPE, png);
+            } else if (item.kind === 'files' && (!autoPaste || this._paster.targetIsFileManager())) {
+                // GNOME 46 and 50 offer one format at a time: file managers get files, and
+                // everything else gets their paths as text (editors ignore copied files).
                 // Always "copy": a cut file is gone from its old place after the first paste.
                 const data = new TextEncoder().encode(['copy', ...item.uris].join('\n'));
                 clipboard.set_content(St.ClipboardType.CLIPBOARD, FILES_MIMETYPE, new GLib.Bytes(data));
@@ -130,4 +135,16 @@ export default class WinClipExtension extends Extension {
                 console.warn(`WinClip: ${pinned ? 'pinning' : 'unpinning'} an item failed: ${e.message}`);
         }
     }
+}
+
+function loadFile(path) {
+    return new Promise((resolve, reject) => {
+        Gio.File.new_for_path(path).load_bytes_async(null, (file, result) => {
+            try {
+                resolve(file.load_bytes_finish(result)[0]);
+            } catch (e) {
+                reject(e);
+            }
+        });
+    });
 }
