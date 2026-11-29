@@ -12,34 +12,11 @@ use super::{Error, ItemKind, NewItem, Result, Storage, files, limits, thumbnail}
 
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
-pub struct PreparedImage {
-    png: Vec<u8>,
-    thumbnail: Vec<u8>,
-}
-
-// The slow part (decoding, shrinking), kept apart so it runs without holding the storage.
-pub fn prepare_image(png: Vec<u8>) -> Result<PreparedImage> {
-    if !png.starts_with(PNG_SIGNATURE) {
-        return Err(Error::InvalidArgument("the image must be a PNG".into()));
-    }
-    let largest = *limits::MAX_IMAGE_BYTES.range.end();
-    if png.len() > usize::try_from(largest).unwrap_or(usize::MAX) {
-        return Err(Error::TooLarge {
-            size: png.len(),
-            max: largest,
-        });
-    }
-    let thumbnail = thumbnail::make(&png)?;
-    Ok(PreparedImage { png, thumbnail })
-}
-
 impl Storage {
     pub fn add_image(&mut self, png: &[u8]) -> Result<u64> {
-        self.add_prepared_image(&prepare_image(png.to_vec())?)
-    }
-
-    pub fn add_prepared_image(&mut self, image: &PreparedImage) -> Result<u64> {
-        let png = image.png.as_slice();
+        if !png.starts_with(PNG_SIGNATURE) {
+            return Err(Error::InvalidArgument("the image must be a PNG".into()));
+        }
         let max = limits::get(&self.conn, &limits::MAX_IMAGE_BYTES)?;
         if png.len() > usize::try_from(max).unwrap_or(usize::MAX) {
             return Err(Error::TooLarge {
@@ -59,8 +36,9 @@ impl Storage {
         hasher.update([0xFE]);
         hasher.update(png);
         let hash = hasher.finalize();
+        let thumbnail = thumbnail::make(png)?;
         files::write_private(&dir, &file_name(&hash), png)?;
-        files::write_private(&dir, &thumbnail_name(&hash), &image.thumbnail)?;
+        files::write_private(&dir, &thumbnail_name(&hash), &thumbnail)?;
 
         self.insert(&NewItem {
             kind: ItemKind::Image,

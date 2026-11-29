@@ -79,12 +79,7 @@ impl Daemon {
         png: Vec<u8>,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> Result<u64, Error> {
-        let image = tokio::task::spawn_blocking(move || storage::prepare_image(png))
-            .await
-            .map_err(|e| Error::Failed(e.to_string()))??;
-        let id = self
-            .with_storage(move |s| s.add_prepared_image(&image))
-            .await?;
+        let id = self.with_storage(move |s| s.add_image(&png)).await?;
         Self::history_changed(&emitter).await?;
         Ok(id)
     }
