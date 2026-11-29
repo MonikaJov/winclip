@@ -2,6 +2,7 @@
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 // Hardware (evdev) key codes, so pasting works whatever keyboard layout is active.
 const KEY_LEFTCTRL = 29;
@@ -25,8 +26,6 @@ const TERMINALS = new Set([
     'terminator',
     'org.kde.konsole',
     'konsole',
-    'xterm',
-    'uxterm',
 ]);
 
 export class Paster {
@@ -45,8 +44,9 @@ export class Paster {
     }
 
     paste() {
+        // In the Overview the keys would go to its search field, not the window.
         const window = global.display.focus_window;
-        if (!window)
+        if (!window || Main.overview.visible)
             return;
         const keys = isTerminal(window) ? [KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_V] : [KEY_LEFTCTRL, KEY_V];
         if (this._idleId)
