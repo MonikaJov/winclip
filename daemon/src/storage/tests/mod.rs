@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 mod adding;
+mod copied_files;
 mod dedup;
 mod delete;
 mod files;
@@ -20,7 +21,7 @@ use rusqlite::Connection;
 use super::files::DB_FILE_NAME;
 use super::limits::SECONDS_PER_DAY;
 use super::schema::{MIGRATION_LIST, MIGRATIONS, SCHEMA_VERSION};
-use super::{Error, Item, ItemSummary, Storage};
+use super::{Error, Item, ItemKind, ItemSummary, Storage};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 

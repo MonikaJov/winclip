@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Files copied in the Files app are saved too, shown with an icon and their names
+- Picking a file item pastes the files into a file manager and their paths elsewhere
+- Files that no longer exist are greyed out
+- Your history is converted to a new format the first time 0.4.0 runs, and older
+  versions can't read it afterwards
+
 ## 0.3.0
 
 - Picking an item pastes it into the window you were using; terminals get Ctrl+Shift+V

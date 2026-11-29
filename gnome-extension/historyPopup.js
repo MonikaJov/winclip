@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
@@ -15,6 +17,9 @@ class HistoryPopup extends ModalDialog.ModalDialog {
         this._onPick = onPick;
         this._onDelete = onDelete;
         this._onSetPinned = onSetPinned;
+        this._fileChecks = new Map();
+        this._cancellable = new Gio.Cancellable();
+        this.connect('destroy', () => this._cancellable.cancel());
 
         this._list = new St.BoxLayout({vertical: true, style_class: 'winclip-list'});
         this._scrollView = new St.ScrollView({
@@ -76,8 +81,9 @@ class HistoryPopup extends ModalDialog.ModalDialog {
     }
 
     _createRow(item) {
+        const isFiles = item.kind === 'files';
         const label = new St.Label({
-            text: item.preview.replace(/\s+/g, ' ').trim() || '(whitespace)',
+            text: isFiles ? filesLabel(item.uris) : item.preview.replace(/\s+/g, ' ').trim() || '(whitespace)',
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.CENTER,
             x_expand: true,
@@ -85,6 +91,13 @@ class HistoryPopup extends ModalDialog.ModalDialog {
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
 
         const content = new St.BoxLayout({style_class: 'winclip-item-content'});
+        const fileIcon = isFiles ? new St.Icon({
+            icon_name: 'text-x-generic-symbolic',
+            style_class: 'winclip-file-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+        }) : null;
+        if (fileIcon)
+            content.add_child(fileIcon);
         content.add_child(label);
         if (item.pinned) {
             content.add_child(new St.Icon({
@@ -100,7 +113,9 @@ class HistoryPopup extends ModalDialog.ModalDialog {
             can_focus: true,
             x_expand: true,
         });
-        row.connect('clicked', () => this._onPick(item.id));
+        row.connect('clicked', () => this._onPick(item));
+        if (isFiles)
+            this._showFileState(item, row, label, fileIcon);
         row.connect('key-focus-in', () => ensureActorVisibleInScrollView(this._scrollView, row));
         row.connect('key-press-event', (_row, event) => {
             const symbol = event.get_key_symbol();
@@ -114,6 +129,39 @@ class HistoryPopup extends ModalDialog.ModalDialog {
             return Clutter.EVENT_STOP;
         });
         return row;
+    }
+
+    async _showFileState(item, row, label, icon) {
+        let alive = true;
+        row.connect('destroy', () => (alive = false));
+        const states = await Promise.all(item.uris.map(uri => this._checkFile(uri)));
+        if (!alive)
+            return;
+        if (states[0].isDirectory)
+            icon.icon_name = 'folder-symbolic';
+        if (states.every(state => state.missing)) {
+            row.add_style_class_name('winclip-missing');
+            label.text = `${label.text} (no longer exists)`;
+        }
+    }
+
+    // Asynchronous, so a slow or unplugged drive can't freeze GNOME Shell.
+    _checkFile(uri) {
+        if (!this._fileChecks.has(uri)) {
+            this._fileChecks.set(uri, new Promise(resolve => {
+                Gio.File.new_for_uri(uri).query_info_async('standard::type',
+                    Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT, this._cancellable,
+                    (file, result) => {
+                        try {
+                            const info = file.query_info_finish(result);
+                            resolve({missing: false, isDirectory: info.get_file_type() === Gio.FileType.DIRECTORY});
+                        } catch (e) {
+                            resolve({missing: e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND), isDirectory: false});
+                        }
+                    });
+            }));
+        }
+        return this._fileChecks.get(uri);
     }
 
     _delete(item) {
@@ -131,3 +179,8 @@ class HistoryPopup extends ModalDialog.ModalDialog {
         this._render(item.id)?.grab_key_focus();
     }
 });
+
+function filesLabel(uris) {
+    const first = Gio.File.new_for_uri(uris[0]).get_basename();
+    return uris.length === 1 ? first : `${first} and ${uris.length - 1} more`;
+}

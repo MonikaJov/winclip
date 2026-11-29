@@ -84,7 +84,8 @@ pub(super) fn trim(conn: &Connection, now: i64) -> Result<usize> {
     removed += conn.execute(
         "DELETE FROM items
          WHERE NOT pinned
-           AND length(CAST(text AS BLOB)) + COALESCE(length(CAST(html AS BLOB)), 0) > ?1",
+           AND length(CAST(text AS BLOB)) + COALESCE(length(CAST(html AS BLOB)), 0)
+               + COALESCE(length(CAST(uris AS BLOB)), 0) > ?1",
         [max_item_bytes],
     )?;
     Ok(removed)

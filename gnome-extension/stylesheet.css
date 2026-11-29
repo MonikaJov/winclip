@@ -32,6 +32,14 @@
     color: #888888;
 }
 
+.winclip-file-icon {
+    icon-size: 16px;
+}
+
+.winclip-missing StLabel {
+    color: #888888;
+}
+
 .winclip-heading {
     padding: 8px 14px 2px;
     font-size: 0.85em;

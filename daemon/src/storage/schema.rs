@@ -9,6 +9,7 @@ use super::{Error, Result};
 pub(super) const MIGRATION_LIST: &[M<'static>] = &[
     M::up(include_str!("../../migrations/001_initial.sql")),
     M::up(include_str!("../../migrations/002_pinned.sql")),
+    M::up(include_str!("../../migrations/003_files.sql")),
 ];
 
 pub(super) const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATION_LIST);

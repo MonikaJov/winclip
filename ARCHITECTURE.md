@@ -48,6 +48,8 @@ packaging/         Flatpak, AUR, .deb (not started)
   - Phase 1: `AddItem`, `GetHistory`, `GetItem`, `DeleteItem`, `ClearHistory`,
     `Search(query)`.
   - Pinning (0.2.0): `PinItem`, `UnpinItem`, `GetPinnedIds`.
+  - Copied files (0.4.0): `AddFiles(uris)`, and `ListItems`, which returns each item's
+    details (kind, pinned, file URIs) in one call.
   - Signal: `HistoryChanged`.
   - The full spec is [`common/org.winclip.Daemon1.xml`](common/org.winclip.Daemon1.xml).
 - Applies all business rules in one place so every frontend behaves the same: dedup,

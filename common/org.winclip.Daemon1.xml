@@ -28,6 +28,9 @@
       copied_at  x  last time this content was copied (re-copying updates it)
     Lists are ordered newest first.
 
+  Items are text (AddItem) or files (AddFiles). A files item's plain text is its paths,
+  one per line, so GetItem, Search and previews work the same for both.
+
   Pinning:
   - Pinned items are never removed by a limit (MaxItems, MaxAgeDays, MaxItemBytes) or by
     ClearHistory. Only DeleteItem removes them. MaxItems counts unpinned items only.
@@ -36,7 +39,8 @@
 
   Errors (D-Bus error names):
   - org.winclip.Daemon1.Error.NotFound         no item with that ID
-  - org.winclip.Daemon1.Error.InvalidArgument  empty text
+  - org.winclip.Daemon1.Error.InvalidArgument  empty text, or files that aren't local
+                                              file:/// URIs
   - org.winclip.Daemon1.Error.TooLarge         item exceeds MaxItemBytes
   - org.winclip.Daemon1.Error.Failed           internal error, e.g. the database file
                                               can't be read
@@ -61,6 +65,32 @@
       <arg name="text" type="s" direction="in"/>
       <arg name="html" type="s" direction="in"/>
       <arg name="id" type="t" direction="out"/>
+    </method>
+
+    <!--
+      Store copied files, given as local file:/// URIs (at least one; anything else fails
+      with InvalidArgument). The same list again moves the existing item to the top and
+      returns its ID. The URIs and their paths together must not exceed MaxItemBytes
+      (TooLarge). Emits HistoryChanged.
+    -->
+    <method name="AddFiles">
+      <arg name="uris" type="as" direction="in"/>
+      <arg name="id" type="t" direction="out"/>
+    </method>
+
+    <!--
+      Like GetHistory, with each item's details in a dictionary. Frontends must ignore
+      keys they don't know; later versions add more.
+        preview    s   as in GetHistory
+        has_html   b   as in GetHistory
+        copied_at  x   as in GetHistory
+        pinned     b   true if pinned
+        kind       s   "text" or "files"
+        uris       as  the file URIs of a files item; empty for text
+    -->
+    <method name="ListItems">
+      <arg name="limit" type="u" direction="in"/>
+      <arg name="items" type="a(ta{sv})" direction="out"/>
     </method>
 
     <!-- Most recent items first. limit = 0 means all stored items. -->

@@ -7,6 +7,8 @@ const CLIPBOARD = Meta.SelectionType.SELECTION_CLIPBOARD;
 const SENSITIVE_MIMETYPES = ['x-kde-passwordManagerHint'];
 const TEXT_MIMETYPES = ['text/plain;charset=utf-8', 'UTF8_STRING', 'text/plain'];
 const HTML_MIMETYPE = 'text/html';
+const FILES_MIMETYPES = ['text/uri-list', 'x-special/gnome-copied-files'];
+const LOCAL_FILE_PREFIX = 'file:///';
 
 const MAX_READ_BYTES = 10 * 1024 * 1024;
 
@@ -16,8 +18,9 @@ export class ClipboardWatcher {
         this._selection = global.display.get_selection();
         this._cancellable = new Gio.Cancellable();
         this._latestRead = 0;
+        this._ignoring = false;
         this._ownerChangedId = this._selection.connect('owner-changed', (_selection, type) => {
-            if (type === CLIPBOARD)
+            if (type === CLIPBOARD && !this._ignoring)
                 this._read().catch(e => console.error(`WinClip: reading the clipboard failed: ${e.message}`));
         });
     }
@@ -29,11 +32,34 @@ export class ClipboardWatcher {
         this._onCopy = null;
     }
 
+    // Mutter announces the new owner synchronously, so the change happens inside `change`.
+    ignoreWhile(change) {
+        this._ignoring = true;
+        try {
+            change();
+        } finally {
+            this._ignoring = false;
+        }
+    }
+
     async _read() {
         const readId = ++this._latestRead;
         const mimetypes = this._selection.get_mimetypes(CLIPBOARD);
         if (mimetypes.some(m => SENSITIVE_MIMETYPES.includes(m)))
             return;
+
+        const filesMimetype = FILES_MIMETYPES.find(m => mimetypes.includes(m));
+        if (filesMimetype) {
+            const uriBytes = await this._transfer(filesMimetype);
+            if (readId !== this._latestRead)
+                return;
+            const files = parseLocalFiles(uriBytes);
+            if (files) {
+                this._onCopy({files});
+                return;
+            }
+        }
+
         const textMimetype = TEXT_MIMETYPES.find(m => mimetypes.includes(m));
         if (!textMimetype)
             return;
@@ -70,6 +96,18 @@ export class ClipboardWatcher {
                 });
         });
     }
+}
+
+// Only a list made entirely of local files counts as copied files; anything else is
+// treated as text, e.g. a link copied in a browser.
+function parseLocalFiles(data) {
+    if (!data)
+        return null;
+    const uris = new TextDecoder('utf-8').decode(data)
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line && !line.startsWith('#') && line !== 'copy' && line !== 'cut');
+    return uris.length > 0 && uris.every(uri => uri.startsWith(LOCAL_FILE_PREFIX)) ? uris : null;
 }
 
 function decodeHtml(data) {
