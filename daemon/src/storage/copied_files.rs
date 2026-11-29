@@ -2,7 +2,7 @@
 
 use sha2::{Digest, Sha256};
 
-use super::{Error, ItemKind, Result, Storage};
+use super::{Error, ItemKind, NewItem, Result, Storage};
 
 const LOCAL_FILE_PREFIX: &str = "file:///";
 
@@ -25,13 +25,14 @@ impl Storage {
         let mut hasher = Sha256::new();
         hasher.update([0xFF]);
         hasher.update(uri_list.as_bytes());
-        self.insert(
-            ItemKind::Files,
-            &text,
-            None,
-            Some(&uri_list),
-            &hasher.finalize(),
-        )
+        self.insert(&NewItem {
+            kind: ItemKind::Files,
+            text: &text,
+            html: None,
+            uris: Some(&uri_list),
+            image_bytes: None,
+            hash: &hasher.finalize(),
+        })
     }
 }
 

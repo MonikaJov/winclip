@@ -3,6 +3,7 @@
 mod copied_files;
 mod error;
 mod files;
+mod images;
 mod limits;
 mod listing;
 mod pinning;
@@ -17,7 +18,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 
 pub use error::{Error, Result};
-use limits::{MAX_AGE_DAYS, MAX_ITEM_BYTES, MAX_ITEMS};
+use limits::MAX_ITEM_BYTES;
 
 pub const PREVIEW_CHARS: u32 = 200;
 
@@ -33,6 +34,7 @@ pub struct ItemSummary {
 pub enum ItemKind {
     Text,
     Files,
+    Image,
 }
 
 impl ItemKind {
@@ -40,6 +42,15 @@ impl ItemKind {
         match self {
             Self::Text => "text",
             Self::Files => "files",
+            Self::Image => "image",
+        }
+    }
+
+    fn from_db(kind: &str) -> Self {
+        match kind {
+            "files" => Self::Files,
+            "image" => Self::Image,
+            _ => Self::Text,
         }
     }
 }
@@ -50,6 +61,7 @@ pub struct ItemDetails {
     pub pinned: bool,
     pub kind: ItemKind,
     pub uris: Vec<String>,
+    pub image: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +81,16 @@ fn system_clock() -> i64 {
 pub struct Storage {
     conn: Connection,
     now: Clock,
+    images_dir: Option<PathBuf>,
+}
+
+struct NewItem<'a> {
+    kind: ItemKind,
+    text: &'a str,
+    html: Option<&'a str>,
+    uris: Option<&'a str>,
+    image_bytes: Option<i64>,
+    hash: &'a [u8],
 }
 
 impl Storage {
@@ -78,17 +100,28 @@ impl Storage {
 
     pub fn open(dir: &Path) -> Result<Self> {
         let db_path = files::prepare(dir)?;
-        Self::init(Connection::open(db_path)?, Box::new(system_clock))
+        let images_dir = dir.join(files::IMAGES_DIR);
+        Self::init(
+            Connection::open(db_path)?,
+            Box::new(system_clock),
+            Some(images_dir),
+        )
     }
 
     pub fn open_in_memory() -> Result<Self> {
-        Self::init(Connection::open_in_memory()?, Box::new(system_clock))
+        Self::init(Connection::open_in_memory()?, Box::new(system_clock), None)
     }
 
-    fn init(mut conn: Connection, now: Clock) -> Result<Self> {
+    fn init(mut conn: Connection, now: Clock, images_dir: Option<PathBuf>) -> Result<Self> {
         schema::setup(&mut conn)?;
         limits::trim(&conn, now())?;
-        Ok(Storage { conn, now })
+        let storage = Storage {
+            conn,
+            now,
+            images_dir,
+        };
+        storage.remove_unused_images()?;
+        Ok(storage)
     }
 
     pub fn add_item(&mut self, text: &str, html: Option<&str>) -> Result<u64> {
@@ -98,7 +131,14 @@ impl Storage {
         let html = html.filter(|h| !h.is_empty());
         self.check_size(text.len() + html.map_or(0, str::len))?;
         let hash = Sha256::digest(text.as_bytes());
-        self.insert(ItemKind::Text, text, html, None, &hash)
+        self.insert(&NewItem {
+            kind: ItemKind::Text,
+            text,
+            html,
+            uris: None,
+            image_bytes: None,
+            hash: &hash,
+        })
     }
 
     fn check_size(&self, size: usize) -> Result<()> {
@@ -109,30 +149,32 @@ impl Storage {
         Ok(())
     }
 
-    fn insert(
-        &mut self,
-        kind: ItemKind,
-        text: &str,
-        html: Option<&str>,
-        uris: Option<&str>,
-        hash: &[u8],
-    ) -> Result<u64> {
+    fn insert(&mut self, item: &NewItem) -> Result<u64> {
         let now = (self.now)();
         let tx = self.conn.transaction()?;
         // Ordered by `seq`, not `copied_at`: two copies can happen within one second.
         let id: u64 = tx.query_row(
-            "INSERT INTO items (seq, kind, text, html, uris, text_hash, copied_at)
-             VALUES ((SELECT COALESCE(MAX(seq), 0) + 1 FROM items), ?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO items (seq, kind, text, html, uris, image_bytes, text_hash, copied_at)
+             VALUES ((SELECT COALESCE(MAX(seq), 0) + 1 FROM items), ?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT (text_hash) DO UPDATE SET
                  seq = excluded.seq,
                  html = excluded.html,
                  copied_at = excluded.copied_at
              RETURNING id",
-            params![kind.as_str(), text, html, uris, hash, now],
+            params![
+                item.kind.as_str(),
+                item.text,
+                item.html,
+                item.uris,
+                item.image_bytes,
+                item.hash,
+                now
+            ],
             |row| row.get(0),
         )?;
         limits::trim(&tx, now)?;
         tx.commit()?;
+        self.remove_unused_images()?;
         Ok(id)
     }
 
@@ -153,42 +195,22 @@ impl Storage {
         let id = sql_id(id)?;
         match self.conn.execute("DELETE FROM items WHERE id = ?1", [id])? {
             0 => Err(Error::NotFound),
-            _ => Ok(()),
+            _ => self.remove_unused_images(),
         }
     }
 
     pub fn clear_history(&mut self) -> Result<usize> {
-        Ok(self
+        let removed = self
             .conn
-            .execute("DELETE FROM items WHERE NOT pinned", [])?)
+            .execute("DELETE FROM items WHERE NOT pinned", [])?;
+        self.remove_unused_images()?;
+        Ok(removed)
     }
 
     pub fn trim(&mut self) -> Result<usize> {
-        limits::trim(&self.conn, (self.now)())
-    }
-
-    pub fn max_items(&self) -> Result<u32> {
-        limits::get(&self.conn, &MAX_ITEMS)
-    }
-
-    pub fn max_age_days(&self) -> Result<u32> {
-        limits::get(&self.conn, &MAX_AGE_DAYS)
-    }
-
-    pub fn max_item_bytes(&self) -> Result<u32> {
-        limits::get(&self.conn, &MAX_ITEM_BYTES)
-    }
-
-    pub fn set_max_items(&mut self, value: u32) -> Result<usize> {
-        limits::set(&mut self.conn, &MAX_ITEMS, value, (self.now)())
-    }
-
-    pub fn set_max_age_days(&mut self, value: u32) -> Result<usize> {
-        limits::set(&mut self.conn, &MAX_AGE_DAYS, value, (self.now)())
-    }
-
-    pub fn set_max_item_bytes(&mut self, value: u32) -> Result<usize> {
-        limits::set(&mut self.conn, &MAX_ITEM_BYTES, value, (self.now)())
+        let removed = limits::trim(&self.conn, (self.now)())?;
+        self.remove_unused_images()?;
+        Ok(removed)
     }
 }
 

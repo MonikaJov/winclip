@@ -32,6 +32,7 @@ impl Storage {
         )?;
         limits::trim(&tx, now)?;
         tx.commit()?;
+        self.remove_unused_images()?;
         Ok(true)
     }
 

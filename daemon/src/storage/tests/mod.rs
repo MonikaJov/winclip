@@ -5,6 +5,7 @@ mod copied_files;
 mod dedup;
 mod delete;
 mod files;
+mod images;
 mod limits;
 mod pinning;
 mod preview;
@@ -33,9 +34,21 @@ fn storage_with_clock() -> (Storage, Arc<AtomicI64>) {
     let storage = Storage::init(
         Connection::open_in_memory().unwrap(),
         Box::new(move || clock.load(Ordering::SeqCst)),
+        None,
     )
     .unwrap();
     (storage, time)
+}
+
+fn storage_with_images() -> (Storage, tempfile::TempDir) {
+    let tmp = tempfile::tempdir().unwrap();
+    let storage = Storage::init(
+        Connection::open_in_memory().unwrap(),
+        Box::new(|| T0),
+        Some(tmp.path().join("images")),
+    )
+    .unwrap();
+    (storage, tmp)
 }
 
 fn storage() -> Storage {
