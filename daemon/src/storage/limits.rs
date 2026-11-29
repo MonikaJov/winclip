@@ -69,17 +69,22 @@ pub(super) fn trim(conn: &Connection, now: i64) -> Result<usize> {
     let max_item_bytes = get(conn, &MAX_ITEM_BYTES)?;
 
     let mut removed = conn.execute(
-        "DELETE FROM items WHERE id NOT IN (SELECT id FROM items ORDER BY seq DESC LIMIT ?1)",
+        "DELETE FROM items WHERE NOT pinned AND id NOT IN
+             (SELECT id FROM items WHERE NOT pinned ORDER BY seq DESC LIMIT ?1)",
         [max_items],
     )?;
     if max_age_days > 0 {
         let cutoff = now - i64::from(max_age_days) * SECONDS_PER_DAY;
-        removed += conn.execute("DELETE FROM items WHERE copied_at < ?1", [cutoff])?;
+        removed += conn.execute(
+            "DELETE FROM items WHERE NOT pinned AND copied_at < ?1",
+            [cutoff],
+        )?;
     }
     // Casting to BLOB makes length() count bytes instead of characters.
     removed += conn.execute(
         "DELETE FROM items
-         WHERE length(CAST(text AS BLOB)) + COALESCE(length(CAST(html AS BLOB)), 0) > ?1",
+         WHERE NOT pinned
+           AND length(CAST(text AS BLOB)) + COALESCE(length(CAST(html AS BLOB)), 0) > ?1",
         [max_item_bytes],
     )?;
     Ok(removed)

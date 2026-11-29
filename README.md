@@ -4,7 +4,7 @@ Clipboard history for Linux, like Win+V on Windows. Press **Super+V**, pick some
 you copied earlier and paste it again.
 
 **Status:** early development. Text clipboard history works on GNOME 46 and 50 (Wayland).
-Images, pinning and automatic pasting are planned.
+Images and automatic pasting are planned.
 
 How it works: [ARCHITECTURE.md](ARCHITECTURE.md). Want to help? See
 [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -73,8 +73,12 @@ Copy text as usual. To reuse something:
 | **Super+V** | Open the history (newest first) |
 | **↑ / ↓** | Move through items |
 | **Enter** or click | Copy the item and close; then paste with **Ctrl+V** |
+| **Ctrl+P** | Pin or unpin the selected item |
 | **Delete** | Remove the selected item |
 | **Esc** or **Super+V** | Close |
+
+Pinned items are listed in their own section at the top. The limits and clearing the
+history never remove them; only **Delete** does.
 
 Pasting from the history gives **plain text**: GNOME 46 doesn't let extensions offer
 formatted (HTML) and plain text at the same time.
@@ -93,7 +97,7 @@ Open **Extensions** → WinClip's gear icon, or run
 - **Items to keep** (default 25), **Keep items for (days)** (default 0 = no age limit),
   **Largest item (KB)** (default 1024).
 
-Lowering a limit **permanently deletes** the items that no longer fit.
+Lowering a limit **permanently deletes** the unpinned items that no longer fit.
 
 ## Uninstall
 

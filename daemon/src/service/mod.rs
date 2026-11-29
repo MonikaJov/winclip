@@ -41,8 +41,8 @@ impl Daemon {
         Ok(result?)
     }
 
-    async fn notify_if_removed(removed: usize, emitter: &SignalEmitter<'_>) -> zbus::Result<()> {
-        if removed > 0 {
+    async fn notify_if(changed: bool, emitter: &SignalEmitter<'_>) -> zbus::Result<()> {
+        if changed {
             Self::history_changed(emitter).await?;
         }
         Ok(())
@@ -89,8 +89,32 @@ impl Daemon {
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> Result<(), Error> {
         let removed = self.with_storage(Storage::clear_history).await?;
-        Self::notify_if_removed(removed, &emitter).await?;
+        Self::notify_if(removed > 0, &emitter).await?;
         Ok(())
+    }
+
+    async fn pin_item(
+        &self,
+        id: u64,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> Result<(), Error> {
+        let changed = self.with_storage(move |s| s.pin_item(id)).await?;
+        Self::notify_if(changed, &emitter).await?;
+        Ok(())
+    }
+
+    async fn unpin_item(
+        &self,
+        id: u64,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> Result<(), Error> {
+        let changed = self.with_storage(move |s| s.unpin_item(id)).await?;
+        Self::notify_if(changed, &emitter).await?;
+        Ok(())
+    }
+
+    async fn get_pinned_ids(&self) -> Result<Vec<u64>, Error> {
+        self.with_storage(|s| s.pinned_ids()).await
     }
 
     async fn search(&self, query: String, limit: u32) -> Result<Vec<Summary>, Error> {
@@ -113,7 +137,7 @@ impl Daemon {
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> fdo::Result<()> {
         let removed = self.with_storage(move |s| s.set_max_items(value)).await?;
-        Ok(Self::notify_if_removed(removed, &emitter).await?)
+        Ok(Self::notify_if(removed > 0, &emitter).await?)
     }
 
     #[zbus(property)]
@@ -130,7 +154,7 @@ impl Daemon {
         let removed = self
             .with_storage(move |s| s.set_max_age_days(value))
             .await?;
-        Ok(Self::notify_if_removed(removed, &emitter).await?)
+        Ok(Self::notify_if(removed > 0, &emitter).await?)
     }
 
     #[zbus(property)]
@@ -147,7 +171,7 @@ impl Daemon {
         let removed = self
             .with_storage(move |s| s.set_max_item_bytes(value))
             .await?;
-        Ok(Self::notify_if_removed(removed, &emitter).await?)
+        Ok(Self::notify_if(removed > 0, &emitter).await?)
     }
 
     #[zbus(property)]
@@ -163,7 +187,7 @@ pub async fn trim(connection: &Connection) -> Result<(), Error> {
         .interface::<_, Daemon>(OBJECT_PATH)
         .await?;
     let removed = iface.get().await.with_storage(Storage::trim).await?;
-    Daemon::notify_if_removed(removed, iface.signal_emitter()).await?;
+    Daemon::notify_if(removed > 0, iface.signal_emitter()).await?;
     Ok(())
 }
 

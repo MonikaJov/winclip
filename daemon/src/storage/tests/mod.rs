@@ -5,6 +5,7 @@ mod dedup;
 mod delete;
 mod files;
 mod limits;
+mod pinning;
 mod preview;
 mod schema;
 mod search;
@@ -18,7 +19,7 @@ use rusqlite::Connection;
 
 use super::files::DB_FILE_NAME;
 use super::limits::SECONDS_PER_DAY;
-use super::schema::{MIGRATIONS, SCHEMA_VERSION};
+use super::schema::{MIGRATION_LIST, MIGRATIONS, SCHEMA_VERSION};
 use super::{Error, Item, ItemSummary, Storage};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};

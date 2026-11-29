@@ -34,8 +34,12 @@ export class DaemonClient {
     }
 
     async getHistory() {
-        const [items] = await this._call('GetHistory', new GLib.Variant('(u)', [0]), '(a(tsbx))');
-        return items.map(([id, preview, hasHtml]) => ({id, preview, hasHtml}));
+        const [[items], [pinnedIds]] = await Promise.all([
+            this._call('GetHistory', new GLib.Variant('(u)', [0]), '(a(tsbx))'),
+            this._call('GetPinnedIds', null, '(at)'),
+        ]);
+        const pinned = new Set(pinnedIds);
+        return items.map(([id, preview, hasHtml]) => ({id, preview, hasHtml, pinned: pinned.has(id)}));
     }
 
     async getItem(id) {
@@ -45,6 +49,10 @@ export class DaemonClient {
 
     async deleteItem(id) {
         await this._call('DeleteItem', new GLib.Variant('(t)', [id]), '()');
+    }
+
+    async setPinned(id, pinned) {
+        await this._call(pinned ? 'PinItem' : 'UnpinItem', new GLib.Variant('(t)', [id]), '()');
     }
 
     async getProperty(name) {

@@ -2,6 +2,7 @@
 
 mod errors;
 mod methods;
+mod pinning;
 mod properties;
 mod signals;
 
@@ -26,6 +27,9 @@ trait Daemon1 {
     fn get_item(&self, id: u64) -> zbus::Result<(String, String)>;
     fn delete_item(&self, id: u64) -> zbus::Result<()>;
     fn clear_history(&self) -> zbus::Result<()>;
+    fn pin_item(&self, id: u64) -> zbus::Result<()>;
+    fn unpin_item(&self, id: u64) -> zbus::Result<()>;
+    fn get_pinned_ids(&self) -> zbus::Result<Vec<u64>>;
     fn search(&self, query: &str, limit: u32) -> zbus::Result<Vec<(u64, String, bool, i64)>>;
 
     #[zbus(signal)]

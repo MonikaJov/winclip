@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Pin items with Ctrl+P; pinned items stay at the top and are never removed by the limits
+- The popup is readable in GNOME's light style
+- Your history is converted to a new format the first time 0.2.0 runs, and older
+  versions can't read it afterwards
+
 ## 0.1.1
 
 - Works on GNOME 50 (Ubuntu 26.04)

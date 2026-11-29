@@ -21,6 +21,13 @@ async fn changes_emit_history_changed() {
     daemon.set_max_items(1).await.unwrap();
     next_signal(&mut signals).await;
 
+    let pinned = daemon.add_item("d", "").await.unwrap();
+    next_signal(&mut signals).await;
+    daemon.pin_item(pinned).await.unwrap();
+    next_signal(&mut signals).await;
+    daemon.unpin_item(pinned).await.unwrap();
+    next_signal(&mut signals).await;
+
     daemon.clear_history().await.unwrap();
     next_signal(&mut signals).await;
 }
