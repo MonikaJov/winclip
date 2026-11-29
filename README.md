@@ -4,14 +4,15 @@ Clipboard history for Linux, like Win+V on Windows. Press **Super+V**, pick some
 you copied earlier and paste it again.
 
 **Status:** early development. Text clipboard history works on GNOME 46 and 50 (Wayland).
-Images and automatic pasting are planned.
+Images are planned.
 
 How it works: [ARCHITECTURE.md](ARCHITECTURE.md). Want to help? See
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Requirements
 
-GNOME Shell 46 or 50 on a 64-bit PC (tested on Ubuntu 24.04 and 26.04, Wayland session).
+GNOME Shell 46 or 50 on a 64-bit PC, Wayland session. Tested on Ubuntu 26.04 (GNOME 50);
+GNOME 46 was last tested with WinClip 0.1.0 on Ubuntu 24.04.
 
 ## Install
 
@@ -72,13 +73,18 @@ Copy text as usual. To reuse something:
 |---|---|
 | **Super+V** | Open the history (newest first) |
 | **↑ / ↓** | Move through items |
-| **Enter** or click | Copy the item and close; then paste with **Ctrl+V** |
+| **Enter** or click | Paste the item into the window you were using |
 | **Ctrl+P** | Pin or unpin the selected item |
 | **Delete** | Remove the selected item |
 | **Esc** or **Super+V** | Close |
 
 Pinned items are listed in their own section at the top. The limits and clearing the
 history never remove them; only **Delete** does.
+
+WinClip pastes by pressing **Ctrl+V** for you, or **Ctrl+Shift+V** in terminals. It
+can't see terminals built into other apps, such as VS Code's; there, press
+**Ctrl+Shift+V** yourself (the item is already copied). To only copy, turn off **Paste
+automatically** in the settings.
 
 Pasting from the history gives **plain text**: GNOME 46 doesn't let extensions offer
 formatted (HTML) and plain text at the same time.
@@ -94,6 +100,7 @@ Open **Extensions** → WinClip's gear icon, or run
 
 - **Shortcut**: click the row and press a new combination (must include Ctrl, Alt or
   Super). Backspace restores Super+V.
+- **Paste automatically** (on by default): when off, picking an item only copies it.
 - **Items to keep** (default 25), **Keep items for (days)** (default 0 = no age limit),
   **Largest item (KB)** (default 1024).
 

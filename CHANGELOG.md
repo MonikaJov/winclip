@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Picking an item pastes it into the window you were using; terminals get Ctrl+Shift+V
+- New setting: Paste automatically (on by default)
+
 ## 0.2.0
 
 - Pin items with Ctrl+P; pinned items stay at the top and are never removed by the limits
