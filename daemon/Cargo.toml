@@ -7,6 +7,7 @@ description = "Clipboard history storage service for WinClip"
 publish = false
 
 [dependencies]
+png = "0.18.1"
 rusqlite = { version = "0.40.2", features = ["bundled", "fallible_uint", "functions"] }
 rusqlite_migration = "2.6.0"
 sha2 = "0.11.1"

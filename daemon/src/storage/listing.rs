@@ -68,6 +68,10 @@ impl Storage {
                 image: (kind == ItemKind::Image)
                     .then(|| self.image_path(&hash))
                     .flatten(),
+                thumbnail: (kind == ItemKind::Image)
+                    .then(|| self.thumbnail_path(&hash))
+                    .flatten()
+                    .filter(|path| path.exists()),
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

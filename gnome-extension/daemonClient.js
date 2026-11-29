@@ -49,9 +49,12 @@ export class DaemonClient {
     async getHistory() {
         const [items] = await this._call('ListItems', new GLib.Variant('(u)', [0]), '(a(ta{sv}))');
         return items.map(([id, fields]) => {
-            const {preview, pinned, kind, uris} = Object.fromEntries(
+            const {
+                preview, pinned, kind, uris,
+                image_path: imagePath, thumbnail_path: thumbnailPath,
+            } = Object.fromEntries(
                 Object.entries(fields).map(([key, value]) => [key, value.recursiveUnpack()]));
-            return {id, preview, pinned, kind, uris};
+            return {id, preview, pinned, kind, uris, imagePath, thumbnailPath};
         });
     }
 

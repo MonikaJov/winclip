@@ -10,6 +10,7 @@ mod pinning;
 mod schema;
 #[cfg(test)]
 mod tests;
+mod thumbnail;
 
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -62,6 +63,7 @@ pub struct ItemDetails {
     pub kind: ItemKind,
     pub uris: Vec<String>,
     pub image: Option<PathBuf>,
+    pub thumbnail: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

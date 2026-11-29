@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use sha2::{Digest, Sha256};
 
-use super::{Error, ItemKind, NewItem, Result, Storage, files, limits};
+use super::{Error, ItemKind, NewItem, Result, Storage, files, limits, thumbnail};
 
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
@@ -36,7 +36,9 @@ impl Storage {
         hasher.update([0xFE]);
         hasher.update(png);
         let hash = hasher.finalize();
+        let thumbnail = thumbnail::make(png)?;
         files::write_private(&dir, &file_name(&hash), png)?;
+        files::write_private(&dir, &thumbnail_name(&hash), &thumbnail)?;
 
         self.insert(&NewItem {
             kind: ItemKind::Image,
@@ -50,6 +52,10 @@ impl Storage {
 
     pub(super) fn image_path(&self, hash: &[u8]) -> Option<PathBuf> {
         Some(self.images_dir.as_ref()?.join(file_name(hash)))
+    }
+
+    pub(super) fn thumbnail_path(&self, hash: &[u8]) -> Option<PathBuf> {
+        Some(self.images_dir.as_ref()?.join(thumbnail_name(hash)))
     }
 
     // Best effort: a file that can't be removed must not break copying or starting up.
@@ -69,8 +75,11 @@ impl Storage {
             .prepare("SELECT text_hash FROM items WHERE kind = 'image'")?;
         let keep = stmt
             .query_map([], |row| row.get::<_, Vec<u8>>(0))?
-            .map(|hash| hash.map(|h| file_name(&h)))
-            .collect::<rusqlite::Result<HashSet<_>>>()?;
+            .map(|hash| hash.map(|h| [file_name(&h), thumbnail_name(&h)]))
+            .collect::<rusqlite::Result<Vec<_>>>()?
+            .into_iter()
+            .flatten()
+            .collect::<HashSet<_>>();
         for entry in entries.flatten() {
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
@@ -85,19 +94,28 @@ impl Storage {
 
 fn is_winclip_file(name: &str) -> bool {
     let name = name.strip_suffix(".tmp").unwrap_or(name);
-    name.strip_suffix(".png").is_some_and(|hex| {
-        hex.len() == 64
-            && hex
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-    })
+    let Some(stem) = name.strip_suffix(".png") else {
+        return false;
+    };
+    let hex = stem.strip_suffix(".thumb").unwrap_or(stem);
+    hex.len() == 64
+        && hex
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 fn file_name(hash: &[u8]) -> String {
-    let mut name = String::with_capacity(hash.len() * 2 + 4);
+    format!("{}.png", hex(hash))
+}
+
+fn thumbnail_name(hash: &[u8]) -> String {
+    format!("{}.thumb.png", hex(hash))
+}
+
+fn hex(hash: &[u8]) -> String {
+    let mut text = String::with_capacity(hash.len() * 2);
     for byte in hash {
-        let _ = write!(name, "{byte:02x}");
+        let _ = write!(text, "{byte:02x}");
     }
-    name.push_str(".png");
-    name
+    text
 }

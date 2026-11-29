@@ -10,8 +10,13 @@ use super::*;
 async fn images_over_dbus() {
     let tmp = tempfile::tempdir().unwrap();
     let (_server, daemon) = connect_to(Storage::open(tmp.path()).unwrap()).await;
-    let png = b"\x89PNG\r\n\x1a\nrest of the image";
-    let id = daemon.add_image(png).await.unwrap();
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, 2, 2);
+    encoder.set_color(png::ColorType::Rgba);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&[255; 16]).unwrap();
+    writer.finish().unwrap();
+    let id = daemon.add_image(&png).await.unwrap();
     daemon.add_item("text", "").await.unwrap();
 
     let items = daemon.list_items(0).await.unwrap();
@@ -23,6 +28,8 @@ async fn images_over_dbus() {
     );
     let path = String::try_from(fields["image_path"].try_clone().unwrap()).unwrap();
     assert_eq!(std::fs::read(path).unwrap(), png);
+    let thumbnail = String::try_from(fields["thumbnail_path"].try_clone().unwrap()).unwrap();
+    assert!(std::path::Path::new(&thumbnail).exists());
     assert_eq!(
         String::try_from(items[0].1["image_path"].try_clone().unwrap()).unwrap(),
         ""

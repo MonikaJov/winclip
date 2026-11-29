@@ -22,10 +22,10 @@ pub(super) fn to_details(item: ItemDetails) -> Details {
         ItemKind::Files => "files",
         ItemKind::Image => "image",
     };
-    let image_path = item
-        .image
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let path_text = |path: Option<std::path::PathBuf>| {
+        path.map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
     let fields = HashMap::from([
         ("preview", Value::from(item.summary.preview)),
         ("has_html", Value::from(item.summary.has_html)),
@@ -33,7 +33,8 @@ pub(super) fn to_details(item: ItemDetails) -> Details {
         ("pinned", Value::from(item.pinned)),
         ("kind", Value::from(kind)),
         ("uris", Value::from(item.uris)),
-        ("image_path", Value::from(image_path)),
+        ("image_path", Value::from(path_text(item.image))),
+        ("thumbnail_path", Value::from(path_text(item.thumbnail))),
     ]);
     (item.summary.id, fields)
 }
