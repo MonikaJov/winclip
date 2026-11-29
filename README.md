@@ -3,7 +3,7 @@
 Clipboard history for Linux, like Win+V on Windows. Press **Super+V**, pick something
 you copied earlier and paste it again.
 
-**Status:** early development. Text clipboard history works on GNOME 46 and 50 (Wayland).
+**Status:** early development. Text and copied files work on GNOME 46 and 50 (Wayland).
 Images are planned.
 
 How it works: [ARCHITECTURE.md](ARCHITECTURE.md). Want to help? See
@@ -67,7 +67,7 @@ The daemon doesn't autostart. It starts the first time the extension needs it.
 
 ## Usage
 
-Copy text as usual. To reuse something:
+Copy text or files as usual. To reuse something:
 
 | Key | Action |
 |---|---|
@@ -86,7 +86,13 @@ can't see terminals built into other apps, such as VS Code's; there, press
 **Ctrl+Shift+V** yourself (the item is already copied). To only copy, turn off **Paste
 automatically** in the settings.
 
-Pasting from the history gives **plain text**: GNOME 46 doesn't let extensions offer
+Files copied in the Files app are saved as file items, shown by name. Picking one pastes
+the files into a file manager (Files, the desktop) and their paths everywhere else; with
+**Paste automatically** off, it copies the files. Files that were moved or deleted since
+are shown as "no longer exists". Only files on this computer are saved, not network
+locations.
+
+Pasting text from the history gives **plain text**: GNOME 46 doesn't let extensions offer
 formatted (HTML) and plain text at the same time.
 
 **Super+V** is normally GNOME's shortcut for the notification list. While WinClip is

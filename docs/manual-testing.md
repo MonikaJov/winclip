@@ -37,6 +37,17 @@ Selecting text without copying (middle-click paste) must **not** add anything.
 - [ ] Pinned items are still pinned after logging out and back in
 - [ ] The popup is readable in both the light and the dark style (Settings → Appearance)
 - [ ] With an empty history the popup says "Clipboard history is empty"
+
+## Copied files
+
+- [ ] Copying a file in Files adds one item with a file icon and its name; a folder gets a
+      folder icon; three files show as "name and 2 more"
+- [ ] Picking a file item pastes the file into a Files folder, and its path into GNOME
+      Text Editor and Ptyxis; the item stays a single entry and moves to the top
+- [ ] With **Paste automatically** off, picking a file item and pressing **Ctrl+V** in
+      Files pastes the file
+- [ ] A copied file that was then deleted is greyed out with "(no longer exists)"
+- [ ] A link copied in a browser is saved as text, not as a file
 - [ ] **Esc** and **Super+V** close the popup
 
 ## Shortcut
