@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Works on GNOME 50 (Ubuntu 26.04)
+
 ## 0.1.0
 
 First release. Text only, GNOME 46.

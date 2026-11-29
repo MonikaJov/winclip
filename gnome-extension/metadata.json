@@ -3,9 +3,10 @@
   "name": "WinClip",
   "description": "Clipboard history with a Win+V style overlay.",
   "shell-version": [
-    "46"
+    "46",
+    "50"
   ],
   "url": "https://github.com/MonikaJov/winclip",
   "settings-schema": "org.gnome.shell.extensions.winclip",
-  "version-name": "0.1.0"
+  "version-name": "0.1.1"
 }

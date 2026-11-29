@@ -34,7 +34,7 @@ to explain *why*, not *what* the code does.
 
 ### GNOME extension (GJS)
 
-Requires GNOME Shell 46 and Node.js 18+ (for linting only).
+Requires GNOME Shell 46 or 50 and Node.js 18+ (for linting only).
 
 ```sh
 cd gnome-extension
