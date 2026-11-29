@@ -55,6 +55,7 @@ export default class WinClipExtension extends Extension {
         const popup = new HistoryPopup(items, {
             onPick: id => this._pick(id),
             onDelete: id => this._delete(id),
+            onSetPinned: (id, pinned) => this._setPinned(id, pinned),
         });
         popup.connect('closed', () => {
             if (this._popup === popup)
@@ -86,6 +87,15 @@ export default class WinClipExtension extends Extension {
         } catch (e) {
             if (!isCancelled(e))
                 console.warn(`WinClip: deleting an item failed: ${e.message}`);
+        }
+    }
+
+    async _setPinned(id, pinned) {
+        try {
+            await this._daemon.setPinned(id, pinned);
+        } catch (e) {
+            if (!isCancelled(e))
+                console.warn(`WinClip: ${pinned ? 'pinning' : 'unpinning'} an item failed: ${e.message}`);
         }
     }
 }
