@@ -18,89 +18,112 @@ pub(super) fn make(png_data: &[u8]) -> Result<Vec<u8>> {
     let mut decoder = Decoder::new_with_limits(Cursor::new(png_data), limits);
     decoder.set_transformations(Transformations::normalize_to_color8());
     let mut reader = decoder.read_info().map_err(|_| invalid())?;
-    let mut pixels = vec![0; reader.output_buffer_size().ok_or_else(invalid)?];
-    let info = reader.next_frame(&mut pixels).map_err(|_| invalid())?;
 
-    let channels = match info.color_type {
+    let channels = match reader.output_color_type().0 {
         ColorType::Grayscale => 1,
         ColorType::GrayscaleAlpha => 2,
         ColorType::Rgb => 3,
         ColorType::Rgba => 4,
         ColorType::Indexed => return Err(invalid()),
     };
-    let source = Source {
-        pixels: &pixels,
-        width: usize::try_from(info.width).map_err(|_| invalid())?,
-        height: usize::try_from(info.height).map_err(|_| invalid())?,
-        line_size: info.line_size,
-        channels,
-    };
-    if source.width == 0 || source.height == 0 {
+    let width = usize::try_from(reader.info().width).map_err(|_| invalid())?;
+    let height = usize::try_from(reader.info().height).map_err(|_| invalid())?;
+    if width == 0 || height == 0 {
         return Err(invalid());
     }
-    encode(&fit_into_square(&source))
+    let mut thumbnail = Thumbnail::new(width, height, channels);
+
+    // Row by row where possible, so even a huge screenshot never sits in memory decoded.
+    if reader.info().interlaced {
+        let mut pixels = vec![0; reader.output_buffer_size().ok_or_else(invalid)?];
+        let info = reader.next_frame(&mut pixels).map_err(|_| invalid())?;
+        for (y, row) in pixels.chunks(info.line_size).take(height).enumerate() {
+            thumbnail.add_row(y, row);
+        }
+    } else {
+        let mut y = 0;
+        while let Some(row) = reader.next_row().map_err(|_| invalid())? {
+            thumbnail.add_row(y, row.data());
+            y += 1;
+        }
+    }
+    encode(&thumbnail.into_square())
 }
 
-struct Source<'a> {
-    pixels: &'a [u8],
+// Each thumbnail pixel is the average of the source pixels that fall on it. The picture is
+// shrunk to fit, keeping its shape (never enlarged), and centered on a transparent square.
+struct Thumbnail {
+    source_width: usize,
+    source_height: usize,
+    channels: usize,
     width: usize,
     height: usize,
-    line_size: usize,
-    channels: usize,
+    sums: Vec<[u64; 4]>,
+    counts: Vec<u64>,
 }
 
-impl Source<'_> {
-    fn rgba(&self, x: usize, y: usize) -> [u8; 4] {
-        let at = y * self.line_size + x * self.channels;
-        match self.pixels[at..at + self.channels] {
-            [gray] => [gray, gray, gray, 255],
-            [gray, alpha] => [gray, gray, gray, alpha],
-            [red, green, blue] => [red, green, blue, 255],
-            [red, green, blue, alpha] => [red, green, blue, alpha],
-            _ => [0; 4],
+impl Thumbnail {
+    fn new(source_width: usize, source_height: usize, channels: usize) -> Self {
+        let longest = source_width.max(source_height);
+        let fit = |side: usize| {
+            if longest > SIZE {
+                (side * SIZE).div_ceil(longest).clamp(1, SIZE)
+            } else {
+                side
+            }
+        };
+        let (width, height) = (fit(source_width), fit(source_height));
+        Self {
+            source_width,
+            source_height,
+            channels,
+            width,
+            height,
+            sums: vec![[0; 4]; width * height],
+            counts: vec![0; width * height],
         }
     }
-}
 
-// Shrinks the picture to fit, keeping its shape (never enlarging it), averaging the
-// source pixels behind each thumbnail pixel, and centers it on a transparent square.
-fn fit_into_square(source: &Source) -> Vec<u8> {
-    let longest = source.width.max(source.height);
-    let scaled = |side: usize| (side * SIZE).div_ceil(longest).clamp(1, side.min(SIZE));
-    let (width, height) = if longest > SIZE {
-        (scaled(source.width), scaled(source.height))
-    } else {
-        (source.width, source.height)
-    };
-    let (left, top) = ((SIZE - width) / 2, (SIZE - height) / 2);
+    fn add_row(&mut self, y: usize, row: &[u8]) {
+        let ty = y * self.height / self.source_height;
+        for (x, pixel) in row
+            .chunks_exact(self.channels)
+            .take(self.source_width)
+            .enumerate()
+        {
+            let at = ty * self.width + x * self.width / self.source_width;
+            for (sum, value) in self.sums[at].iter_mut().zip(rgba(pixel)) {
+                *sum += u64::from(value);
+            }
+            self.counts[at] += 1;
+        }
+    }
 
-    let mut square = vec![0; SIZE * SIZE * 4];
-    for ty in 0..height {
-        let (y0, y1) = span(ty, height, source.height);
-        for tx in 0..width {
-            let (x0, x1) = span(tx, width, source.width);
-            let mut sum = [0u64; 4];
-            for y in y0..y1 {
-                for x in x0..x1 {
-                    for (total, value) in sum.iter_mut().zip(source.rgba(x, y)) {
-                        *total += u64::from(value);
-                    }
+    fn into_square(self) -> Vec<u8> {
+        let (left, top) = ((SIZE - self.width) / 2, (SIZE - self.height) / 2);
+        let mut square = vec![0; SIZE * SIZE * 4];
+        for ty in 0..self.height {
+            for tx in 0..self.width {
+                let index = ty * self.width + tx;
+                let count = self.counts[index].max(1);
+                let at = ((top + ty) * SIZE + left + tx) * 4;
+                for (out, sum) in square[at..at + 4].iter_mut().zip(self.sums[index]) {
+                    *out = u8::try_from(sum / count).unwrap_or(u8::MAX);
                 }
             }
-            let count = u64::try_from((x1 - x0) * (y1 - y0)).unwrap_or(u64::MAX);
-            let at = ((top + ty) * SIZE + left + tx) * 4;
-            for (out, total) in square[at..at + 4].iter_mut().zip(sum) {
-                *out = u8::try_from(total / count).unwrap_or(u8::MAX);
-            }
         }
+        square
     }
-    square
 }
 
-fn span(index: usize, scaled: usize, original: usize) -> (usize, usize) {
-    let start = index * original / scaled;
-    let end = ((index + 1) * original / scaled).max(start + 1);
-    (start, end)
+fn rgba(pixel: &[u8]) -> [u8; 4] {
+    match *pixel {
+        [gray] => [gray, gray, gray, 255],
+        [gray, alpha] => [gray, gray, gray, alpha],
+        [red, green, blue] => [red, green, blue, 255],
+        [red, green, blue, alpha] => [red, green, blue, alpha],
+        _ => [0; 4],
+    }
 }
 
 fn encode(rgba: &[u8]) -> Result<Vec<u8>> {

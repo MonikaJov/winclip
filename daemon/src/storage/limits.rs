@@ -11,7 +11,7 @@ pub(super) const SECONDS_PER_DAY: i64 = 86_400;
 pub(super) struct Setting {
     key: &'static str,
     default: u32,
-    range: RangeInclusive<u32>,
+    pub(super) range: RangeInclusive<u32>,
 }
 
 pub(super) const MAX_ITEMS: Setting = Setting {
