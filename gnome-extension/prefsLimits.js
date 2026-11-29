@@ -20,10 +20,18 @@ const LIMITS = [
     {
         property: 'MaxItemBytes',
         title: 'Largest item (KB)',
-        subtitle: 'Bigger copies are not saved',
+        subtitle: 'Text and file lists; bigger copies are not saved',
         min: 1,
         max: 10 * 1024,
         scale: 1024,
+    },
+    {
+        property: 'MaxImageBytes',
+        title: 'Largest image (MB)',
+        subtitle: 'Bigger images are not saved',
+        min: 1,
+        max: 50,
+        scale: 1024 * 1024,
     },
 ];
 
