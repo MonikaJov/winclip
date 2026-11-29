@@ -6,7 +6,7 @@ STAGE := dist/$(RELEASE)
 ARCHIVE := winclip-x86_64.tar.gz
 DAEMON_BIN := daemon/target/release/winclip-daemon
 EXTENSION_FILES := metadata.json stylesheet.css extension.js clipboardWatcher.js \
-	daemonClient.js historyPopup.js shortcut.js prefs.js prefsLimits.js prefsShortcut.js
+	daemonClient.js historyPopup.js paster.js shortcut.js prefs.js prefsLimits.js prefsShortcut.js
 EXTENSION_SCHEMA := schemas/org.gnome.shell.extensions.winclip.gschema.xml
 
 .PHONY: all build stage dist install uninstall
