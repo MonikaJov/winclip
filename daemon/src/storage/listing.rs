@@ -63,8 +63,10 @@ impl Storage {
                     ItemKind::Text
                 },
                 uris: uris
-                    .map(|u| u.lines().map(str::to_owned).collect())
-                    .unwrap_or_default(),
+                    .unwrap_or_default()
+                    .lines()
+                    .map(str::to_owned)
+                    .collect(),
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
