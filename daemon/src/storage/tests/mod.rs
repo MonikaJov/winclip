@@ -22,7 +22,7 @@ use rusqlite::Connection;
 use super::files::DB_FILE_NAME;
 use super::limits::SECONDS_PER_DAY;
 use super::schema::{MIGRATION_LIST, MIGRATIONS, SCHEMA_VERSION};
-use super::{Error, Item, ItemKind, ItemSummary, Storage, make_thumbnail};
+use super::{Error, Item, ItemKind, ItemSummary, Storage, make_thumbnail, thumbnail_exists};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 

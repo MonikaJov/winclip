@@ -186,3 +186,31 @@ fn images_saved_without_a_thumbnail_are_found_again() {
         Vec::<std::path::PathBuf>::new()
     );
 }
+
+#[test]
+fn a_picture_too_big_to_shrink_keeps_its_placeholder() {
+    let (mut s, _tmp) = storage_with_images();
+    let data = png(100);
+    let added = s.add_image(&data).unwrap();
+    let too_big = Err(Error::TooLarge { size: 1, max: 0 });
+    assert!(!s.finish_image(&data, too_big).unwrap());
+    assert_eq!(s.list_items(0).unwrap().len(), 1);
+    assert!(!thumbnail_exists(&added.path));
+
+    s.finish_image(&data, make_thumbnail(&data)).unwrap();
+    assert!(thumbnail_exists(&added.path));
+}
+
+#[test]
+fn thumbnails_are_found_next_to_their_image() {
+    let tmp = tempfile::tempdir().unwrap();
+    let image = tmp.path().join(format!("{}.png", "a".repeat(64)));
+    assert!(!thumbnail_exists(&image));
+    fs::write(
+        tmp.path().join(format!("{}.thumb.png", "a".repeat(64))),
+        b"x",
+    )
+    .unwrap();
+    assert!(thumbnail_exists(&image));
+    assert!(!thumbnail_exists(&tmp.path().join("notes.txt")));
+}

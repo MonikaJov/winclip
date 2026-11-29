@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::fmt::Write;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
@@ -14,7 +14,21 @@ const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
 pub struct AddedImage {
     pub id: u64,
+    pub path: PathBuf,
     pub needs_thumbnail: bool,
+}
+
+#[must_use]
+pub fn thumbnail_exists(image: &Path) -> bool {
+    let Some(stem) = image
+        .file_stem()
+        .filter(|_| image.extension() == Some("png".as_ref()))
+    else {
+        return false;
+    };
+    let mut name = stem.to_os_string();
+    name.push(".thumb.png");
+    image.with_file_name(name).exists()
 }
 
 pub fn make_thumbnail(png: &[u8]) -> Result<Vec<u8>> {
@@ -52,15 +66,17 @@ impl Storage {
             image_bytes: Some(i64::try_from(png.len()).unwrap_or(i64::MAX)),
             hash: &hash,
         })?;
-        let needs_thumbnail = !dir.join(thumbnail_name(&hash)).exists();
+        let path = dir.join(file_name(&hash));
         Ok(AddedImage {
             id,
-            needs_thumbnail,
+            needs_thumbnail: !thumbnail_exists(&path),
+            path,
         })
     }
 
     // Returns whether the history changed. A picture that turned out to be unreadable is
-    // removed again; one deleted in the meantime is left alone.
+    // removed again; one too big to shrink keeps its placeholder; one deleted in the
+    // meantime is left alone.
     pub fn finish_image(&mut self, png: &[u8], thumbnail: Result<Vec<u8>>) -> Result<bool> {
         let hash = image_hash(png);
         let stored: bool = self.conn.query_row(
@@ -84,6 +100,7 @@ impl Storage {
                 self.remove_unused_images()?;
                 Ok(true)
             }
+            Err(Error::TooLarge { .. }) => Ok(false),
             Err(e) => Err(e),
         }
     }

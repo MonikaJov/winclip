@@ -7,7 +7,7 @@ use png::{BitDepth, ColorType, Decoder, Encoder, Limits, Transformations};
 use super::{Error, Result};
 
 pub(super) const SIZE: usize = 128;
-// Caps decoding memory, so a small file that unpacks to a huge picture is refused.
+// Caps decoding memory, so a small file that unpacks to a huge picture can't exhaust it.
 const MAX_DECODED_BYTES: usize = 256 * 1024 * 1024;
 
 pub(super) fn make(png_data: &[u8]) -> Result<Vec<u8>> {
@@ -35,7 +35,14 @@ pub(super) fn make(png_data: &[u8]) -> Result<Vec<u8>> {
 
     // Row by row where possible, so even a huge screenshot never sits in memory decoded.
     if reader.info().interlaced {
-        let mut pixels = vec![0; reader.output_buffer_size().ok_or_else(invalid)?];
+        let size = reader.output_buffer_size().ok_or_else(invalid)?;
+        if size > MAX_DECODED_BYTES {
+            return Err(Error::TooLarge {
+                size,
+                max: u32::try_from(MAX_DECODED_BYTES).unwrap_or(u32::MAX),
+            });
+        }
+        let mut pixels = vec![0; size];
         let info = reader.next_frame(&mut pixels).map_err(|_| invalid())?;
         for (y, row) in pixels.chunks(info.line_size).take(height).enumerate() {
             thumbnail.add_row(y, row);

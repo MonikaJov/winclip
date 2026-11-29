@@ -1,28 +1,59 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::fs;
+use std::io;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use zbus::Connection;
 use zbus::object_server::SignalEmitter;
 
-use super::{Daemon, Error, OBJECT_PATH, lock};
+use super::daemon::lock;
+use super::{Daemon, Error, OBJECT_PATH};
 use crate::storage::{self, Storage};
 
-// Makes thumbnails in the background, one after another, and announces each one.
-pub(super) fn spawn(
-    storage: Arc<Mutex<Storage>>,
-    pictures: Vec<Picture>,
+struct Job {
+    image: PathBuf,
     emitter: SignalEmitter<'static>,
-) {
+}
+
+// One image at a time, read from its saved file, so a burst of copies queues up as file
+// paths instead of pictures in memory. The worker starts with the first job, so creating
+// the daemon doesn't need a running async runtime.
+pub(super) struct Queue {
+    storage: Arc<Mutex<Storage>>,
+    sender: OnceLock<UnboundedSender<Job>>,
+}
+
+impl Queue {
+    pub(super) fn new(storage: Arc<Mutex<Storage>>) -> Self {
+        Self {
+            storage,
+            sender: OnceLock::new(),
+        }
+    }
+
+    pub(super) fn push(&self, image: PathBuf, emitter: SignalEmitter<'static>) {
+        let sender = self.sender.get_or_init(|| start(Arc::clone(&self.storage)));
+        let _ = sender.send(Job { image, emitter });
+    }
+}
+
+fn start(storage: Arc<Mutex<Storage>>) -> UnboundedSender<Job> {
+    let (sender, mut jobs) = unbounded_channel::<Job>();
     tokio::spawn(async move {
-        for picture in pictures {
+        while let Some(job) = jobs.recv().await {
+            if storage::thumbnail_exists(&job.image) {
+                continue;
+            }
             let storage = Arc::clone(&storage);
             let changed = tokio::task::spawn_blocking(move || {
-                let png = match picture {
-                    Picture::Data(png) => png,
-                    Picture::File(path) => fs::read(path)?,
+                let png = match fs::read(&job.image) {
+                    Ok(png) => png,
+                    // Deleted before its turn came: nothing left to do.
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+                    Err(e) => return Err(e.into()),
                 };
                 let thumbnail = storage::make_thumbnail(&png);
                 lock(&storage).finish_image(&png, thumbnail)
@@ -30,7 +61,7 @@ pub(super) fn spawn(
             .await;
             match changed {
                 Ok(Ok(true)) => {
-                    let _ = Daemon::history_changed(&emitter).await;
+                    let _ = Daemon::history_changed(&job.emitter).await;
                 }
                 Ok(Ok(false)) => {}
                 Ok(Err(e)) => eprintln!("winclip-daemon: making a thumbnail failed: {e}"),
@@ -38,11 +69,7 @@ pub(super) fn spawn(
             }
         }
     });
-}
-
-pub(super) enum Picture {
-    Data(Vec<u8>),
-    File(PathBuf),
+    sender
 }
 
 // Catches up on images whose thumbnail was never made, e.g. if the daemon was stopped.
@@ -52,16 +79,13 @@ pub async fn make_missing(connection: &Connection) -> Result<(), Error> {
         .interface::<_, Daemon>(OBJECT_PATH)
         .await?;
     let daemon = iface.get().await;
-    let paths = daemon
+    let images = daemon
         .with_storage(|s| s.images_without_thumbnails())
         .await?;
-    if !paths.is_empty() {
-        let pictures = paths.into_iter().map(Picture::File).collect();
-        spawn(
-            Arc::clone(&daemon.storage),
-            pictures,
-            iface.signal_emitter().to_owned(),
-        );
+    for image in images {
+        daemon
+            .thumbnails
+            .push(image, iface.signal_emitter().to_owned());
     }
     Ok(())
 }
