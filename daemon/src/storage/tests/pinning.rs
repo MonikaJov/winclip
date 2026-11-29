@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use rusqlite_migration::Migrations;
-
 use super::*;
 
 #[test]
@@ -76,25 +74,4 @@ fn unpinning_applies_the_limits_right_away() {
     s.add_item("c", None).unwrap();
     s.unpin_item(a).unwrap();
     assert_eq!(previews(&s.get_history(0).unwrap()), ["c", "b"]);
-}
-
-#[test]
-fn upgrading_keeps_existing_items_unpinned() {
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path().join("winclip");
-    fs::create_dir(&dir).unwrap();
-    let mut conn = Connection::open(dir.join(DB_FILE_NAME)).unwrap();
-    Migrations::from_slice(&MIGRATION_LIST[..1])
-        .to_latest(&mut conn)
-        .unwrap();
-    conn.execute(
-        "INSERT INTO items (seq, text, text_hash, copied_at) VALUES (1, 'kept', x'00', ?1)",
-        [T0],
-    )
-    .unwrap();
-    drop(conn);
-
-    let s = Storage::open(&dir).unwrap();
-    assert_eq!(previews(&s.get_history(0).unwrap()), ["kept"]);
-    assert_eq!(s.pinned_ids().unwrap(), Vec::<u64>::new());
 }

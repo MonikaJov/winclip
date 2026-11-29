@@ -4,18 +4,21 @@ mod error;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use zbus::object_server::SignalEmitter;
+use zbus::zvariant::Value;
 use zbus::{Connection, fdo, interface};
 
-use crate::storage::{self, ItemSummary, Storage};
+use crate::storage::{self, ItemDetails, ItemKind, ItemSummary, Storage};
 pub use error::Error;
 
 pub const BUS_NAME: &str = "org.winclip.Daemon";
 pub const OBJECT_PATH: &str = "/org/winclip/Daemon1";
 
 type Summary = (u64, String, bool, i64);
+type Details = (u64, HashMap<&'static str, Value<'static>>);
 
 pub struct Daemon {
     storage: Arc<Mutex<Storage>>,
@@ -62,6 +65,21 @@ impl Daemon {
             .await?;
         Self::history_changed(&emitter).await?;
         Ok(id)
+    }
+
+    async fn add_files(
+        &self,
+        uris: Vec<String>,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> Result<u64, Error> {
+        let id = self.with_storage(move |s| s.add_files(&uris)).await?;
+        Self::history_changed(&emitter).await?;
+        Ok(id)
+    }
+
+    async fn list_items(&self, limit: u32) -> Result<Vec<Details>, Error> {
+        let items = self.with_storage(move |s| s.list_items(limit)).await?;
+        Ok(items.into_iter().map(to_details).collect())
     }
 
     async fn get_history(&self, limit: u32) -> Result<Vec<Summary>, Error> {
@@ -200,4 +218,20 @@ fn to_summaries(items: Vec<ItemSummary>) -> Vec<Summary> {
         .into_iter()
         .map(|i| (i.id, i.preview, i.has_html, i.copied_at))
         .collect()
+}
+
+fn to_details(item: ItemDetails) -> Details {
+    let kind = match item.kind {
+        ItemKind::Text => "text",
+        ItemKind::Files => "files",
+    };
+    let fields = HashMap::from([
+        ("preview", Value::from(item.summary.preview)),
+        ("has_html", Value::from(item.summary.has_html)),
+        ("copied_at", Value::from(item.summary.copied_at)),
+        ("pinned", Value::from(item.pinned)),
+        ("kind", Value::from(kind)),
+        ("uris", Value::from(item.uris)),
+    ]);
+    (item.summary.id, fields)
 }

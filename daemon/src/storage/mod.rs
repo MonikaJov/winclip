@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+mod copied_files;
 mod error;
 mod files;
 mod limits;
+mod listing;
+mod pinning;
 mod schema;
 #[cfg(test)]
 mod tests;
@@ -24,6 +27,29 @@ pub struct ItemSummary {
     pub preview: String,
     pub has_html: bool,
     pub copied_at: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemKind {
+    Text,
+    Files,
+}
+
+impl ItemKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Files => "files",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemDetails {
+    pub summary: ItemSummary,
+    pub pinned: bool,
+    pub kind: ItemKind,
+    pub uris: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,60 +96,44 @@ impl Storage {
             return Err(Error::InvalidArgument("text must not be empty".into()));
         }
         let html = html.filter(|h| !h.is_empty());
+        self.check_size(text.len() + html.map_or(0, str::len))?;
+        let hash = Sha256::digest(text.as_bytes());
+        self.insert(ItemKind::Text, text, html, None, &hash)
+    }
 
+    fn check_size(&self, size: usize) -> Result<()> {
         let max = limits::get(&self.conn, &MAX_ITEM_BYTES)?;
-        let size = text.len() + html.map_or(0, str::len);
         if size > usize::try_from(max).unwrap_or(usize::MAX) {
             return Err(Error::TooLarge { size, max });
         }
+        Ok(())
+    }
 
-        let hash = Sha256::digest(text.as_bytes());
+    fn insert(
+        &mut self,
+        kind: ItemKind,
+        text: &str,
+        html: Option<&str>,
+        uris: Option<&str>,
+        hash: &[u8],
+    ) -> Result<u64> {
         let now = (self.now)();
         let tx = self.conn.transaction()?;
         // Ordered by `seq`, not `copied_at`: two copies can happen within one second.
         let id: u64 = tx.query_row(
-            "INSERT INTO items (seq, text, html, text_hash, copied_at)
-             VALUES ((SELECT COALESCE(MAX(seq), 0) + 1 FROM items), ?1, ?2, ?3, ?4)
+            "INSERT INTO items (seq, kind, text, html, uris, text_hash, copied_at)
+             VALUES ((SELECT COALESCE(MAX(seq), 0) + 1 FROM items), ?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT (text_hash) DO UPDATE SET
                  seq = excluded.seq,
                  html = excluded.html,
                  copied_at = excluded.copied_at
              RETURNING id",
-            params![text, html, hash.as_slice(), now],
+            params![kind.as_str(), text, html, uris, hash, now],
             |row| row.get(0),
         )?;
         limits::trim(&tx, now)?;
         tx.commit()?;
         Ok(id)
-    }
-
-    pub fn get_history(&self, limit: u32) -> Result<Vec<ItemSummary>> {
-        self.query_summaries("", limit)
-    }
-
-    pub fn search(&self, query: &str, limit: u32) -> Result<Vec<ItemSummary>> {
-        self.query_summaries(query, limit)
-    }
-
-    fn query_summaries(&self, query: &str, limit: u32) -> Result<Vec<ItemSummary>> {
-        // SQLite treats a negative LIMIT as "no limit".
-        let limit = if limit == 0 { -1 } else { i64::from(limit) };
-        let mut stmt = self.conn.prepare(
-            "SELECT id, substr(text, 1, ?1), html IS NOT NULL, copied_at
-             FROM items
-             WHERE ?2 = '' OR winclip_contains(text, ?2)
-             ORDER BY seq DESC
-             LIMIT ?3",
-        )?;
-        let rows = stmt.query_map(params![PREVIEW_CHARS, query.to_lowercase(), limit], |row| {
-            Ok(ItemSummary {
-                id: row.get(0)?,
-                preview: row.get(1)?,
-                has_html: row.get(2)?,
-                copied_at: row.get(3)?,
-            })
-        })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn get_item(&self, id: u64) -> Result<Item> {
@@ -151,44 +161,6 @@ impl Storage {
         Ok(self
             .conn
             .execute("DELETE FROM items WHERE NOT pinned", [])?)
-    }
-
-    pub fn pin_item(&mut self, id: u64) -> Result<bool> {
-        self.set_pinned(id, true)
-    }
-
-    pub fn unpin_item(&mut self, id: u64) -> Result<bool> {
-        self.set_pinned(id, false)
-    }
-
-    fn set_pinned(&mut self, id: u64, pinned: bool) -> Result<bool> {
-        let id = sql_id(id)?;
-        let now = (self.now)();
-        let tx = self.conn.transaction()?;
-        let was_pinned: bool = tx
-            .query_row("SELECT pinned FROM items WHERE id = ?1", [id], |row| {
-                row.get(0)
-            })
-            .optional()?
-            .ok_or(Error::NotFound)?;
-        if was_pinned == pinned {
-            return Ok(false);
-        }
-        tx.execute(
-            "UPDATE items SET pinned = ?2 WHERE id = ?1",
-            params![id, pinned],
-        )?;
-        limits::trim(&tx, now)?;
-        tx.commit()?;
-        Ok(true)
-    }
-
-    pub fn pinned_ids(&self) -> Result<Vec<u64>> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT id FROM items WHERE pinned ORDER BY seq DESC")?;
-        let rows = stmt.query_map([], |row| row.get(0))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn trim(&mut self) -> Result<usize> {

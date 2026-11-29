@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+mod copied_files;
 mod errors;
 mod methods;
 mod pinning;
@@ -23,6 +24,16 @@ use crate::storage::Storage;
 )]
 trait Daemon1 {
     fn add_item(&self, text: &str, html: &str) -> zbus::Result<u64>;
+    fn add_files(&self, uris: &[&str]) -> zbus::Result<u64>;
+    fn list_items(
+        &self,
+        limit: u32,
+    ) -> zbus::Result<
+        Vec<(
+            u64,
+            std::collections::HashMap<String, zbus::zvariant::OwnedValue>,
+        )>,
+    >;
     fn get_history(&self, limit: u32) -> zbus::Result<Vec<(u64, String, bool, i64)>>;
     fn get_item(&self, id: u64) -> zbus::Result<(String, String)>;
     fn delete_item(&self, id: u64) -> zbus::Result<()>;
