@@ -28,6 +28,10 @@ Selecting text without copying (middle-click paste) must **not** add anything.
 - [ ] **Enter** and clicking copy the item and close; **Ctrl+V** pastes it
 - [ ] The picked item moves to the top of the history
 - [ ] **Delete** removes the item and highlights the next one
+- [ ] **Ctrl+P** moves the item into a "Pinned" section at the top with a pin icon;
+      **Ctrl+P** again moves it back
+- [ ] Pinned items are still pinned after logging out and back in
+- [ ] The popup is readable in both the light and the dark style (Settings → Appearance)
 - [ ] With an empty history the popup says "Clipboard history is empty"
 - [ ] **Esc** and **Super+V** close the popup
 
@@ -42,7 +46,8 @@ Selecting text without copying (middle-click paste) must **not** add anything.
 ## Settings
 
 - [ ] The window shows the current shortcut and the limits (25, 0, 1024 by default)
-- [ ] Lowering **Items to keep** removes the oldest items about a second later
+- [ ] Lowering **Items to keep** removes the oldest items about a second later, but
+      keeps pinned items
 - [ ] A change made just before closing the window is still saved
 - [ ] Changing the shortcut to e.g. **Super+Shift+V** works, and Super+V goes back to
       notifications; **Backspace** in the capture window restores Super+V

@@ -47,11 +47,12 @@ packaging/         Flatpak, AUR, .deb (not started)
   frontend talks to:
   - Phase 1: `AddItem`, `GetHistory`, `GetItem`, `DeleteItem`, `ClearHistory`,
     `Search(query)`.
-  - Phase 1.5: `PinItem`, `UnpinItem`, `PasteItem(id)`.
+  - Pinning (0.2.0): `PinItem`, `UnpinItem`, `GetPinnedIds`.
+  - Later in Phase 1.5: `PasteItem(id)`.
   - Signal: `HistoryChanged`.
   - The full spec is [`common/org.winclip.Daemon1.xml`](common/org.winclip.Daemon1.xml).
 - Applies all business rules in one place so every frontend behaves the same: dedup,
-  history size/age cap, and (from Phase 1.5) pinned-item protection.
+  history size/age cap, and pinned-item protection.
 - **Owns the history limits** (max items, max age, max item size). They are D-Bus
   properties stored in the daemon's database, so every frontend shares the same
   settings. Frontend-specific preferences (e.g. the GNOME hotkey) stay in the frontend.
