@@ -100,7 +100,7 @@ class HistoryPopup extends ModalDialog.ModalDialog {
             can_focus: true,
             x_expand: true,
         });
-        row.connect('clicked', () => this._onPick(item.id));
+        row.connect('clicked', () => this._onPick(item));
         row.connect('key-focus-in', () => ensureActorVisibleInScrollView(this._scrollView, row));
         row.connect('key-press-event', (_row, event) => {
             const symbol = event.get_key_symbol();

@@ -22,7 +22,15 @@ export class DaemonClient {
     addItem(text, html) {
         if (text.includes('\0') || html.includes('\0'))
             return;
-        this._call('AddItem', new GLib.Variant('(ss)', [text, html]), '(t)')
+        this._save('AddItem', new GLib.Variant('(ss)', [text, html]));
+    }
+
+    addFiles(uris) {
+        this._save('AddFiles', new GLib.Variant('(as)', [uris]));
+    }
+
+    _save(method, args) {
+        this._call(method, args, '(t)')
             .then(() => (this._failing = false))
             .catch(e => {
                 if (isCancelled(e) || Gio.DBusError.get_remote_error(e) === TOO_LARGE)
@@ -34,12 +42,12 @@ export class DaemonClient {
     }
 
     async getHistory() {
-        const [[items], [pinnedIds]] = await Promise.all([
-            this._call('GetHistory', new GLib.Variant('(u)', [0]), '(a(tsbx))'),
-            this._call('GetPinnedIds', null, '(at)'),
-        ]);
-        const pinned = new Set(pinnedIds);
-        return items.map(([id, preview, hasHtml]) => ({id, preview, hasHtml, pinned: pinned.has(id)}));
+        const [items] = await this._call('ListItems', new GLib.Variant('(u)', [0]), '(a(ta{sv}))');
+        return items.map(([id, fields]) => {
+            const {preview, pinned, kind, uris} = Object.fromEntries(
+                Object.entries(fields).map(([key, value]) => [key, value.recursiveUnpack()]));
+            return {id, preview, pinned, kind, uris};
+        });
     }
 
     async getItem(id) {

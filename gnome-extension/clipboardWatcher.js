@@ -7,6 +7,8 @@ const CLIPBOARD = Meta.SelectionType.SELECTION_CLIPBOARD;
 const SENSITIVE_MIMETYPES = ['x-kde-passwordManagerHint'];
 const TEXT_MIMETYPES = ['text/plain;charset=utf-8', 'UTF8_STRING', 'text/plain'];
 const HTML_MIMETYPE = 'text/html';
+const FILES_MIMETYPES = ['text/uri-list', 'x-special/gnome-copied-files'];
+const LOCAL_FILE_PREFIX = 'file:///';
 
 const MAX_READ_BYTES = 10 * 1024 * 1024;
 
@@ -34,6 +36,19 @@ export class ClipboardWatcher {
         const mimetypes = this._selection.get_mimetypes(CLIPBOARD);
         if (mimetypes.some(m => SENSITIVE_MIMETYPES.includes(m)))
             return;
+
+        const filesMimetype = FILES_MIMETYPES.find(m => mimetypes.includes(m));
+        if (filesMimetype) {
+            const uriBytes = await this._transfer(filesMimetype);
+            if (readId !== this._latestRead)
+                return;
+            const files = parseLocalFiles(uriBytes);
+            if (files) {
+                this._onCopy({files});
+                return;
+            }
+        }
+
         const textMimetype = TEXT_MIMETYPES.find(m => mimetypes.includes(m));
         if (!textMimetype)
             return;
@@ -70,6 +85,18 @@ export class ClipboardWatcher {
                 });
         });
     }
+}
+
+// Only a list made entirely of local files counts as copied files; anything else is
+// treated as text, e.g. a link copied in a browser.
+function parseLocalFiles(data) {
+    if (!data)
+        return null;
+    const uris = new TextDecoder('utf-8').decode(data)
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line && !line.startsWith('#') && line !== 'copy' && line !== 'cut');
+    return uris.length > 0 && uris.every(uri => uri.startsWith(LOCAL_FILE_PREFIX)) ? uris : null;
 }
 
 function decodeHtml(data) {

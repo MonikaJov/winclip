@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -10,12 +11,19 @@ import {HistoryPopup} from './historyPopup.js';
 import {Paster} from './paster.js';
 import {Shortcut} from './shortcut.js';
 
+const FILES_MIMETYPE = 'x-special/gnome-copied-files';
+
 export default class WinClipExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._daemon = new DaemonClient();
         this._paster = new Paster();
-        this._watcher = new ClipboardWatcher(({text, html}) => this._daemon.addItem(text, html));
+        this._watcher = new ClipboardWatcher(({text, html, files}) => {
+            if (files)
+                this._daemon.addFiles(files);
+            else
+                this._daemon.addItem(text, html);
+        });
         this._shortcut = new Shortcut(this._settings, () => this._togglePopup());
         this._popup = null;
         this._loading = false;
@@ -59,7 +67,7 @@ export default class WinClipExtension extends Extension {
             return;
 
         const popup = new HistoryPopup(items, {
-            onPick: id => this._pick(id),
+            onPick: item => this._pick(item),
             onDelete: id => this._delete(id),
             onSetPinned: (id, pinned) => this._setPinned(id, pinned),
         });
@@ -75,12 +83,19 @@ export default class WinClipExtension extends Extension {
         }
     }
 
-    async _pick(id) {
+    async _pick(item) {
         this._popup?.close();
+        const clipboard = St.Clipboard.get_default();
         try {
-            // Plain text only: GNOME 46 can't offer several formats from an extension.
-            const {text} = await this._daemon.getItem(id);
-            St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+            if (item.kind === 'files') {
+                // Always "copy": a cut file is gone from its old place after the first paste.
+                const data = new TextEncoder().encode(['copy', ...item.uris].join('\n'));
+                clipboard.set_content(St.ClipboardType.CLIPBOARD, FILES_MIMETYPE, new GLib.Bytes(data));
+            } else {
+                // Plain text only: GNOME 46 can't offer several formats from an extension.
+                const {text} = await this._daemon.getItem(item.id);
+                clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
+            }
             if (this._settings?.get_boolean('auto-paste'))
                 this._paster.paste();
         } catch (e) {
