@@ -3,7 +3,7 @@
 Clipboard history for Linux, like Win+V on Windows. Press **Super+V**, pick something
 you copied earlier and paste it again.
 
-**Status:** early development. Text clipboard history works on GNOME 46 (Wayland).
+**Status:** early development. Text clipboard history works on GNOME 46 and 50 (Wayland).
 Images, pinning and automatic pasting are planned.
 
 How it works: [ARCHITECTURE.md](ARCHITECTURE.md). Want to help? See
@@ -11,7 +11,7 @@ How it works: [ARCHITECTURE.md](ARCHITECTURE.md). Want to help? See
 
 ## Requirements
 
-GNOME Shell 46 on a 64-bit PC (tested on Ubuntu 24.04, Wayland session).
+GNOME Shell 46 or 50 on a 64-bit PC (tested on Ubuntu 24.04 and 26.04, Wayland session).
 
 ## Install
 
