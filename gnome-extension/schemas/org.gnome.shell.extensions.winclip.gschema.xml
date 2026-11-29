@@ -10,5 +10,10 @@
       <default>[]</default>
       <summary>Shortcuts removed from GNOME's notification list, given back on disable</summary>
     </key>
+    <key name="auto-paste" type="b">
+      <default>true</default>
+      <summary>Paste the picked item into the focused window</summary>
+      <description>When off, picking an item only copies it.</description>
+    </key>
   </schema>
 </schemalist>
