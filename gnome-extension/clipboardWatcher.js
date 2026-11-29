@@ -18,8 +18,9 @@ export class ClipboardWatcher {
         this._selection = global.display.get_selection();
         this._cancellable = new Gio.Cancellable();
         this._latestRead = 0;
+        this._ignoring = false;
         this._ownerChangedId = this._selection.connect('owner-changed', (_selection, type) => {
-            if (type === CLIPBOARD)
+            if (type === CLIPBOARD && !this._ignoring)
                 this._read().catch(e => console.error(`WinClip: reading the clipboard failed: ${e.message}`));
         });
     }
@@ -29,6 +30,16 @@ export class ClipboardWatcher {
         this._cancellable.cancel();
         this._latestRead++;
         this._onCopy = null;
+    }
+
+    // Mutter announces the new owner synchronously, so the change happens inside `change`.
+    ignoreWhile(change) {
+        this._ignoring = true;
+        try {
+            change();
+        } finally {
+            this._ignoring = false;
+        }
     }
 
     async _read() {

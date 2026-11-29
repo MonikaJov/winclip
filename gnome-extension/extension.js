@@ -87,16 +87,23 @@ export default class WinClipExtension extends Extension {
         this._popup?.close();
         const clipboard = St.Clipboard.get_default();
         try {
-            if (item.kind === 'files') {
+            const autoPaste = this._settings?.get_boolean('auto-paste');
+            // GNOME 46 and 50 offer one format at a time: file managers get files, and
+            // everything else gets their paths as text (editors ignore copied files).
+            if (item.kind === 'files' && (!autoPaste || this._paster.targetIsFileManager())) {
                 // Always "copy": a cut file is gone from its old place after the first paste.
                 const data = new TextEncoder().encode(['copy', ...item.uris].join('\n'));
                 clipboard.set_content(St.ClipboardType.CLIPBOARD, FILES_MIMETYPE, new GLib.Bytes(data));
             } else {
-                // Plain text only: GNOME 46 can't offer several formats from an extension.
                 const {text} = await this._daemon.getItem(item.id);
-                clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
+                if (item.kind === 'files') {
+                    this._watcher.ignoreWhile(() => clipboard.set_text(St.ClipboardType.CLIPBOARD, text));
+                    this._daemon.addFiles(item.uris);
+                } else {
+                    clipboard.set_text(St.ClipboardType.CLIPBOARD, text);
+                }
             }
-            if (this._settings?.get_boolean('auto-paste'))
+            if (autoPaste)
                 this._paster.paste();
         } catch (e) {
             if (!isCancelled(e))

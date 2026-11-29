@@ -28,6 +28,20 @@ const TERMINALS = new Set([
     'konsole',
 ]);
 
+const FILE_MANAGERS = new Set([
+    'org.gnome.nautilus',
+    'nautilus',
+    'com.rastersoft.ding',
+    'ding',
+    'nemo',
+    'thunar',
+    'org.xfce.thunar',
+    'org.kde.dolphin',
+    'dolphin',
+    'caja',
+    'pcmanfm',
+]);
+
 export class Paster {
     constructor() {
         const backend = global.stage.context?.get_backend() ?? Clutter.get_default_backend();
@@ -43,12 +57,17 @@ export class Paster {
         this._keyboard = null;
     }
 
+    targetIsFileManager() {
+        const window = global.display.focus_window;
+        return window !== null && !Main.overview.visible && appIdIn(window, FILE_MANAGERS);
+    }
+
     paste() {
         // In the Overview the keys would go to its search field, not the window.
         const window = global.display.focus_window;
         if (!window || Main.overview.visible)
             return;
-        const keys = isTerminal(window) ? [KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_V] : [KEY_LEFTCTRL, KEY_V];
+        const keys = appIdIn(window, TERMINALS) ? [KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_V] : [KEY_LEFTCTRL, KEY_V];
         if (this._idleId)
             GLib.source_remove(this._idleId);
         this._idleId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
@@ -70,7 +89,7 @@ export class Paster {
     }
 }
 
-function isTerminal(window) {
+function appIdIn(window, apps) {
     return [window.get_wm_class(), window.get_wm_class_instance(), window.get_gtk_application_id()]
-        .some(id => id && TERMINALS.has(id.toLowerCase()));
+        .some(id => id && apps.has(id.toLowerCase()));
 }
