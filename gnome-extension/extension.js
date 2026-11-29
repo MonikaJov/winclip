@@ -7,13 +7,16 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ClipboardWatcher} from './clipboardWatcher.js';
 import {DaemonClient, isCancelled} from './daemonClient.js';
 import {HistoryPopup} from './historyPopup.js';
+import {Paster} from './paster.js';
 import {Shortcut} from './shortcut.js';
 
 export default class WinClipExtension extends Extension {
     enable() {
+        this._settings = this.getSettings();
         this._daemon = new DaemonClient();
+        this._paster = new Paster();
         this._watcher = new ClipboardWatcher(({text, html}) => this._daemon.addItem(text, html));
-        this._shortcut = new Shortcut(this.getSettings(), () => this._togglePopup());
+        this._shortcut = new Shortcut(this._settings, () => this._togglePopup());
         this._popup = null;
         this._loading = false;
     }
@@ -25,8 +28,11 @@ export default class WinClipExtension extends Extension {
         this._popup = null;
         this._watcher.destroy();
         this._watcher = null;
+        this._paster.destroy();
+        this._paster = null;
         this._daemon.destroy();
         this._daemon = null;
+        this._settings = null;
     }
 
     async _togglePopup() {
@@ -75,6 +81,8 @@ export default class WinClipExtension extends Extension {
             // Plain text only: GNOME 46 can't offer several formats from an extension.
             const {text} = await this._daemon.getItem(id);
             St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+            if (this._settings?.get_boolean('auto-paste'))
+                this._paster.paste();
         } catch (e) {
             if (!isCancelled(e))
                 Main.notifyError('WinClip', `Couldn't copy that item: ${e.message}`);

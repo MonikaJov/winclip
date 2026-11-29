@@ -48,7 +48,6 @@ packaging/         Flatpak, AUR, .deb (not started)
   - Phase 1: `AddItem`, `GetHistory`, `GetItem`, `DeleteItem`, `ClearHistory`,
     `Search(query)`.
   - Pinning (0.2.0): `PinItem`, `UnpinItem`, `GetPinnedIds`.
-  - Later in Phase 1.5: `PasteItem(id)`.
   - Signal: `HistoryChanged`.
   - The full spec is [`common/org.winclip.Daemon1.xml`](common/org.winclip.Daemon1.xml).
 - Applies all business rules in one place so every frontend behaves the same: dedup,
@@ -118,5 +117,6 @@ against casual snooping; they don't stop a determined program running as the sam
   the same rule, it belongs behind D-Bus.
 - **Sensitive content is filtered at capture time** in the frontend, so it never
   crosses the D-Bus boundary or touches disk.
-- **Target GNOME 46 and 50**, the versions WinClip is tested on; GNOME Shell APIs change between
-  releases, so keep `metadata.json`'s `shell-version` list to versions actually tested.
+- **Target GNOME 46 and 50.** GNOME Shell APIs change between releases, so only add a
+  version to `metadata.json`'s `shell-version` list after testing on it. GNOME 50 is
+  tested for every release; GNOME 46 was last tested with 0.1.0.

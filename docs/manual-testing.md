@@ -25,7 +25,11 @@ Selecting text without copying (middle-click paste) must **not** add anything.
 ## Popup
 
 - [ ] **↑ / ↓** move the highlight; the list scrolls with it
-- [ ] **Enter** and clicking copy the item and close; **Ctrl+V** pastes it
+- [ ] **Enter** and clicking paste the item into a text editor, a browser text field and
+      a terminal (Ptyxis), also with a non-Latin keyboard layout active
+- [ ] With **Paste automatically** off, picking only copies; **Ctrl+V** pastes it
+- [ ] Opening the popup from the Overview (Super) and picking an item only copies it;
+      nothing is typed into the Overview's search
 - [ ] The picked item moves to the top of the history
 - [ ] **Delete** removes the item and highlights the next one
 - [ ] **Ctrl+P** moves the item into a "Pinned" section at the top with a pin icon;
