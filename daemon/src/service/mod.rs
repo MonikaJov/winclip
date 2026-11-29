@@ -4,6 +4,7 @@ mod convert;
 mod error;
 #[cfg(test)]
 mod tests;
+mod thumbnails;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -13,6 +14,7 @@ use zbus::{Connection, fdo, interface};
 use crate::storage::{self, Storage};
 use convert::{Details, Summary, to_details, to_summaries};
 pub use error::Error;
+pub use thumbnails::make_missing as make_missing_thumbnails;
 
 pub const BUS_NAME: &str = "org.winclip.Daemon";
 pub const OBJECT_PATH: &str = "/org/winclip/Daemon1";
@@ -79,9 +81,18 @@ impl Daemon {
         png: Vec<u8>,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> Result<u64, Error> {
-        let id = self.with_storage(move |s| s.add_image(&png)).await?;
+        let (added, png) = self
+            .with_storage(move |s| s.add_image(&png).map(|added| (added, png)))
+            .await?;
         Self::history_changed(&emitter).await?;
-        Ok(id)
+        if added.needs_thumbnail {
+            thumbnails::spawn(
+                Arc::clone(&self.storage),
+                vec![thumbnails::Picture::Data(png)],
+                emitter.into_owned(),
+            );
+        }
+        Ok(added.id)
     }
 
     async fn list_items(&self, limit: u32) -> Result<Vec<Details>, Error> {

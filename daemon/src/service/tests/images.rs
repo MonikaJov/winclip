@@ -16,7 +16,10 @@ async fn images_over_dbus() {
     let mut writer = encoder.write_header().unwrap();
     writer.write_image_data(&[255; 16]).unwrap();
     writer.finish().unwrap();
+    let mut signals = daemon.receive_history_changed().await.unwrap();
     let id = daemon.add_image(&png).await.unwrap();
+    next_signal(&mut signals).await;
+    next_signal(&mut signals).await;
     daemon.add_item("text", "").await.unwrap();
 
     let items = daemon.list_items(0).await.unwrap();

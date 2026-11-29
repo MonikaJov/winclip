@@ -19,6 +19,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 
 pub use error::{Error, Result};
+pub use images::{AddedImage, make_thumbnail};
 use limits::MAX_ITEM_BYTES;
 
 pub const PREVIEW_CHARS: u32 = 200;

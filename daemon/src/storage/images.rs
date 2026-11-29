@@ -12,8 +12,19 @@ use super::{Error, ItemKind, NewItem, Result, Storage, files, limits, thumbnail}
 
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
+pub struct AddedImage {
+    pub id: u64,
+    pub needs_thumbnail: bool,
+}
+
+pub fn make_thumbnail(png: &[u8]) -> Result<Vec<u8>> {
+    thumbnail::make(png)
+}
+
 impl Storage {
-    pub fn add_image(&mut self, png: &[u8]) -> Result<u64> {
+    // Only the quick part, so the item keeps its place in the history; the thumbnail is
+    // made afterwards with `make_thumbnail` and stored with `finish_image`.
+    pub fn add_image(&mut self, png: &[u8]) -> Result<AddedImage> {
         if !png.starts_with(PNG_SIGNATURE) {
             return Err(Error::InvalidArgument("the image must be a PNG".into()));
         }
@@ -31,23 +42,68 @@ impl Storage {
             )
         })?;
 
-        // 0xFE never occurs in UTF-8 and differs from the 0xFF used for file lists.
-        let mut hasher = Sha256::new();
-        hasher.update([0xFE]);
-        hasher.update(png);
-        let hash = hasher.finalize();
-        let thumbnail = thumbnail::make(png)?;
+        let hash = image_hash(png);
         files::write_private(&dir, &file_name(&hash), png)?;
-        files::write_private(&dir, &thumbnail_name(&hash), &thumbnail)?;
-
-        self.insert(&NewItem {
+        let id = self.insert(&NewItem {
             kind: ItemKind::Image,
             text: "",
             html: None,
             uris: None,
             image_bytes: Some(i64::try_from(png.len()).unwrap_or(i64::MAX)),
             hash: &hash,
+        })?;
+        let needs_thumbnail = !dir.join(thumbnail_name(&hash)).exists();
+        Ok(AddedImage {
+            id,
+            needs_thumbnail,
         })
+    }
+
+    // Returns whether the history changed. A picture that turned out to be unreadable is
+    // removed again; one deleted in the meantime is left alone.
+    pub fn finish_image(&mut self, png: &[u8], thumbnail: Result<Vec<u8>>) -> Result<bool> {
+        let hash = image_hash(png);
+        let stored: bool = self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM items WHERE kind = 'image' AND text_hash = ?1)",
+            [hash.as_slice()],
+            |row| row.get(0),
+        )?;
+        let Some(dir) = self.images_dir.clone().filter(|_| stored) else {
+            return Ok(false);
+        };
+        match thumbnail {
+            Ok(thumbnail) => {
+                files::write_private(&dir, &thumbnail_name(&hash), &thumbnail)?;
+                Ok(true)
+            }
+            Err(Error::InvalidArgument(_)) => {
+                self.conn.execute(
+                    "DELETE FROM items WHERE kind = 'image' AND text_hash = ?1",
+                    [hash.as_slice()],
+                )?;
+                self.remove_unused_images()?;
+                Ok(true)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    pub fn images_without_thumbnails(&self) -> Result<Vec<PathBuf>> {
+        let Some(dir) = &self.images_dir else {
+            return Ok(Vec::new());
+        };
+        let mut stmt = self
+            .conn
+            .prepare("SELECT text_hash FROM items WHERE kind = 'image'")?;
+        let hashes = stmt
+            .query_map([], |row| row.get::<_, Vec<u8>>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(hashes
+            .iter()
+            .filter(|hash| !dir.join(thumbnail_name(hash)).exists())
+            .map(|hash| dir.join(file_name(hash)))
+            .filter(|path| path.exists())
+            .collect())
     }
 
     pub(super) fn image_path(&self, hash: &[u8]) -> Option<PathBuf> {
@@ -90,6 +146,14 @@ impl Storage {
         }
         Ok(())
     }
+}
+
+// 0xFE never occurs in UTF-8 and differs from the 0xFF used for file lists.
+fn image_hash(png: &[u8]) -> Vec<u8> {
+    let mut hasher = Sha256::new();
+    hasher.update([0xFE]);
+    hasher.update(png);
+    hasher.finalize().to_vec()
 }
 
 fn is_winclip_file(name: &str) -> bool {

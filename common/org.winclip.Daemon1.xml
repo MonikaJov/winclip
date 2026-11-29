@@ -79,10 +79,12 @@
     </method>
 
     <!--
-      Store a copied image as PNG data (anything that isn't a readable PNG fails with
-      InvalidArgument; larger than MaxImageBytes fails with TooLarge). The daemon saves it,
-      plus a 128×128 thumbnail, as files readable only by the user, and deletes them with
-      the item.
+      Store a copied image as PNG data (anything that doesn't start like a PNG fails with
+      InvalidArgument; larger than MaxImageBytes fails with TooLarge). The daemon saves it
+      as a file readable only by the user and deletes the file with the item. The item is
+      added straight away; its 128×128 thumbnail is made in the background, followed by
+      another HistoryChanged. A PNG that turns out to be unreadable is removed again (also
+      announced with HistoryChanged).
       The same image again moves the existing item to the top and returns its ID. An image
       item's plain text is empty. Emits HistoryChanged.
     -->
@@ -102,7 +104,7 @@
         uris       as  the file URIs of a files item; empty otherwise
         image_path s   the PNG file of an image item; empty otherwise
         thumbnail_path s  a 128×128 PNG with the image shrunk to fit and centered on a
-                       transparent background; empty if there is none
+                       transparent background; empty until it has been made
     -->
     <method name="ListItems">
       <arg name="limit" type="u" direction="in"/>
