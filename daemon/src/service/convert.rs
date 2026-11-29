@@ -23,8 +23,7 @@ pub(super) fn to_details(item: ItemDetails) -> Details {
         ItemKind::Image => "image",
     };
     let path_text = |path: Option<std::path::PathBuf>| {
-        path.map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_default()
+        path.map_or_else(String::new, |p| p.to_string_lossy().into_owned())
     };
     let fields = HashMap::from([
         ("preview", Value::from(item.summary.preview)),
