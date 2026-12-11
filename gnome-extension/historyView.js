@@ -136,7 +136,8 @@ class HistoryView extends St.BoxLayout {
     }
 
     _render(focusId = this._focusedId) {
-        const hadFocus = this._list.contains(global.stage.get_key_focus());
+        const keyFocus = global.stage.get_key_focus();
+        const hadFocus = keyFocus !== null && this._list.contains(keyFocus);
         this._list.destroy_all_children();
         const items = this._shown();
         const hasPinned = items.some(i => i.pinned);

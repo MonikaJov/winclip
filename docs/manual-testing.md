@@ -74,6 +74,8 @@ Selecting text without copying (middle-click paste) must **not** add anything.
 
 ## Shortcut
 
+- [ ] Right after logging in, Super+V opens WinClip and `gnome-extensions info
+      winclip@monikajov.github.io` shows `State: ACTIVE`
 - [ ] While enabled, `gsettings get org.gnome.shell.keybindings toggle-message-tray` shows
       no `<Super>v`; **Super+M** opens notifications
 - [ ] `gnome-extensions disable winclip@monikajov.github.io` gives Super+V back to
