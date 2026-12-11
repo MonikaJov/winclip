@@ -24,6 +24,13 @@ Selecting text without copying (middle-click paste) must **not** add anything.
 
 ## Popup
 
+- [ ] A clipboard icon is in the top bar; clicking it opens the history under it, clicking
+      it again or anywhere outside closes it
+- [ ] **Super+V** opens the same dropdown; **Esc** and **Super+V** close it
+- [ ] When it opens, the cursor is in the search field; typing filters the whole history,
+      **↓** moves into the results, **Enter** pastes the first one; no match shows
+      "No matches"
+- [ ] Typing while a row is selected goes into the search field
 - [ ] **↑ / ↓** move the highlight; the list scrolls with it
 - [ ] **Enter** and clicking paste the item into a text editor, a browser text field and
       a terminal (Ptyxis), also with a non-Latin keyboard layout active
@@ -31,13 +38,18 @@ Selecting text without copying (middle-click paste) must **not** add anything.
 - [ ] Opening the popup from the Overview (Super) and picking an item only copies it;
       nothing is typed into the Overview's search
 - [ ] The picked item moves to the top of the history
-- [ ] **Delete** removes the item and highlights the next one
-- [ ] **Ctrl+P** moves the item into a "Pinned" section at the top with a pin icon;
-      **Ctrl+P** again moves it back
+- [ ] **Delete** and the trash button remove the item; the next one is highlighted
+- [ ] **Ctrl+P** and the pin button move the item into a "Pinned" section at the top, and
+      the pin turns from outline to filled; doing it again moves it back
+- [ ] **Clear all** removes everything except pinned items, and the list updates at once
+- [ ] The gear opens the settings window
+- [ ] Copying an image while the history is open shows it with its thumbnail a moment
+      later, without reopening
+- [ ] With the daemon's start file renamed and the daemon stopped, the history shows
+      "WinClip's background service isn't installed"
 - [ ] Pinned items are still pinned after logging out and back in
 - [ ] The popup is readable in both the light and the dark style (Settings → Appearance)
 - [ ] With an empty history the popup says "Clipboard history is empty"
-- [ ] **Esc** and **Super+V** close the popup
 
 ## Copied files
 
