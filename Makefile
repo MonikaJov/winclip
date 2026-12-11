@@ -22,6 +22,7 @@ stage: build
 	install -Dm644 -t $(STAGE)/data daemon/data/*.in
 	install -Dm644 -t $(STAGE)/extension $(addprefix gnome-extension/,$(EXTENSION_FILES))
 	install -Dm644 -t $(STAGE)/extension/schemas gnome-extension/$(EXTENSION_SCHEMA)
+	install -Dm644 -t $(STAGE)/extension/icons gnome-extension/icons/*.svg
 	glib-compile-schemas $(STAGE)/extension/schemas
 	install -Dm755 -t $(STAGE) packaging/install.sh packaging/uninstall.sh
 	install -Dm644 -t $(STAGE) README.md LICENSE
