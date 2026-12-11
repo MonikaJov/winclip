@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- Fix WinClip failing to start after logging in, which left Super+V doing nothing
+
 ## 0.6.0
 
 - The history opens under a new clipboard icon in the top bar; clicking outside closes it
