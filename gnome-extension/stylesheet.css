@@ -29,18 +29,17 @@
 }
 
 .winclip-row-button {
-    padding: 6px;
+    padding: 5px 3px;
 }
 
 .winclip-header-button:hover,
 .winclip-header-button:focus,
-.winclip-row-button:hover,
 .winclip-row-button:focus {
     background-color: rgba(128, 128, 128, 0.25);
 }
 
 .winclip-row {
-    spacing: 2px;
+    spacing: 0;
 }
 
 .winclip-list {
@@ -52,7 +51,6 @@
     border-radius: 10px;
 }
 
-.winclip-item:hover,
 .winclip-item:focus {
     background-color: rgba(128, 128, 128, 0.25);
 }

@@ -23,6 +23,7 @@ class HistoryView extends St.BoxLayout {
         this._items = [];
         this._matches = null;
         this._focusedId = null;
+        this._focusFromPointer = false;
         this._fileChecks = new Map();
         this._cancellable = new Gio.Cancellable();
         this.connect('destroy', () => this._cancellable.cancel());
@@ -200,8 +201,10 @@ class HistoryView extends St.BoxLayout {
         main.connect('clicked', () => this._onPick(item));
         main.connect('key-focus-in', () => {
             this._focusedId = item.id;
-            ensureActorVisibleInScrollView(this._scrollView, main);
+            if (!this._focusFromPointer)
+                ensureActorVisibleInScrollView(this._scrollView, main);
         });
+        this._followPointer(main);
         main.connect('key-press-event', (_main, event) => {
             const symbol = event.get_key_symbol();
             const ctrl = (event.get_state() & Clutter.ModifierType.CONTROL_MASK) !== 0;
@@ -228,6 +231,18 @@ class HistoryView extends St.BoxLayout {
         return {box, main};
     }
 
+    // One highlight for mouse and keyboard, like GNOME's menus: hovering selects. Rows
+    // selected by the mouse aren't scrolled into view, or the list would move under it.
+    _followPointer(button) {
+        button.connect('notify::hover', () => {
+            if (!button.hover || button.has_key_focus())
+                return;
+            this._focusFromPointer = true;
+            button.grab_key_focus();
+            this._focusFromPointer = false;
+        });
+    }
+
     _rowButton(gicon, onClick) {
         const button = new St.Button({
             style_class: 'winclip-row-button',
@@ -236,6 +251,7 @@ class HistoryView extends St.BoxLayout {
             y_align: Clutter.ActorAlign.CENTER,
         });
         button.connect('clicked', () => onClick());
+        this._followPointer(button);
         return button;
     }
 
