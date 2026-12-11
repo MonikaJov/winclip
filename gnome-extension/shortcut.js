@@ -20,7 +20,7 @@ export class Shortcut {
             this._freeConflicts();
         });
         const action = Main.wm.addKeybinding(KEY, settings, Meta.KeyBindingFlags.NONE,
-            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, onActivate);
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP, onActivate);
         if (action === Meta.KeyBindingAction.NONE)
             console.warn('WinClip: the history shortcut is already used by something else');
     }

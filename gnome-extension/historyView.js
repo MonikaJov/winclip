@@ -7,13 +7,12 @@ import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/animationUtils.js';
-import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 
-export const HistoryPopup = GObject.registerClass(
-class HistoryPopup extends ModalDialog.ModalDialog {
-    _init(items, {onPick, onDelete, onSetPinned}) {
-        super._init({styleClass: 'winclip-popup'});
-        this._items = items;
+export const HistoryView = GObject.registerClass(
+class HistoryView extends St.BoxLayout {
+    _init({onPick, onDelete, onSetPinned}) {
+        super._init({vertical: true, style_class: 'winclip-view'});
+        this._items = [];
         this._onPick = onPick;
         this._onDelete = onDelete;
         this._onSetPinned = onSetPinned;
@@ -31,20 +30,18 @@ class HistoryPopup extends ModalDialog.ModalDialog {
             text: 'Clipboard history is empty',
             style_class: 'winclip-empty',
         });
-        this.contentLayout.add_child(this._scrollView);
-        this.contentLayout.add_child(this._emptyLabel);
-
-        const first = this._render();
-        if (first)
-            this.setInitialKeyFocus(first);
+        this.add_child(this._scrollView);
+        this.add_child(this._emptyLabel);
+        this._render();
     }
 
-    vfunc_key_press_event(event) {
-        if (event.get_key_symbol() === Clutter.KEY_Escape) {
-            this.close();
-            return Clutter.EVENT_STOP;
-        }
-        return super.vfunc_key_press_event(event);
+    // Returns the first row, to focus when the menu opens.
+    setItems(items) {
+        this._cancellable.cancel();
+        this._cancellable = new Gio.Cancellable();
+        this._fileChecks = new Map();
+        this._items = items;
+        return this._render();
     }
 
     _displayOrder() {

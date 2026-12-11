@@ -1,11 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-.winclip-popup .modal-dialog-content-box {
-    padding: 12px;
+.winclip-view {
+    width: 480px;
 }
 
 .winclip-scroll {
-    width: 480px;
     max-height: 420px;
 }
 

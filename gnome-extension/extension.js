@@ -8,7 +8,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ClipboardWatcher} from './clipboardWatcher.js';
 import {DaemonClient, isCancelled} from './daemonClient.js';
-import {HistoryPopup} from './historyPopup.js';
+import {HistoryView} from './historyView.js';
+import {Indicator} from './indicator.js';
 import {Paster} from './paster.js';
 import {Shortcut} from './shortcut.js';
 
@@ -28,16 +29,22 @@ export default class WinClipExtension extends Extension {
             else
                 this._daemon.addItem(text, html);
         });
-        this._shortcut = new Shortcut(this._settings, () => this._togglePopup());
-        this._popup = null;
-        this._loading = false;
+        this._view = new HistoryView({
+            onPick: item => this._pick(item),
+            onDelete: id => this._delete(id),
+            onSetPinned: (id, pinned) => this._setPinned(id, pinned),
+        });
+        this._indicator = new Indicator(this._view, () => this._load());
+        Main.panel.addToStatusArea(this.uuid, this._indicator);
+        this._shortcut = new Shortcut(this._settings, () => this._indicator.menu.toggle());
     }
 
     disable() {
         this._shortcut.destroy();
         this._shortcut = null;
-        this._popup?.close();
-        this._popup = null;
+        this._indicator.destroy();
+        this._indicator = null;
+        this._view = null;
         this._watcher.destroy();
         this._watcher = null;
         this._paster.destroy();
@@ -47,48 +54,22 @@ export default class WinClipExtension extends Extension {
         this._settings = null;
     }
 
-    async _togglePopup() {
-        if (this._popup) {
-            this._popup.close();
-            return;
-        }
-        if (this._loading)
-            return;
-
-        this._loading = true;
+    async _load() {
         const daemon = this._daemon;
-        let items;
         try {
-            items = await daemon.getHistory();
+            const items = await daemon.getHistory();
+            if (daemon === this._daemon && this._indicator.menu.isOpen)
+                this._view.setItems(items)?.grab_key_focus();
         } catch (e) {
-            if (!isCancelled(e))
+            if (!isCancelled(e)) {
                 Main.notifyError('WinClip', `Couldn't load the clipboard history: ${e.message}`);
-            return;
-        } finally {
-            this._loading = false;
-        }
-        if (daemon !== this._daemon)
-            return;
-
-        const popup = new HistoryPopup(items, {
-            onPick: item => this._pick(item),
-            onDelete: id => this._delete(id),
-            onSetPinned: (id, pinned) => this._setPinned(id, pinned),
-        });
-        popup.connect('closed', () => {
-            if (this._popup === popup)
-                this._popup = null;
-        });
-        if (popup.open()) {
-            this._popup = popup;
-        } else {
-            console.warn('WinClip: could not open the history popup, another dialog has the keyboard');
-            popup.destroy();
+                this._indicator?.menu.close();
+            }
         }
     }
 
     async _pick(item) {
-        this._popup?.close();
+        this._indicator.menu.close();
         const clipboard = St.Clipboard.get_default();
         try {
             const autoPaste = this._settings?.get_boolean('auto-paste');
