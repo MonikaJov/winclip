@@ -10,6 +10,7 @@ import {ensureActorVisibleInScrollView} from 'resource:///org/gnome/shell/misc/a
 
 const EMPTY_TEXT = 'Clipboard history is empty';
 const NO_MATCHES_TEXT = 'No matches';
+const CLICK_GUARD_US = 400 * 1000;
 
 export const HistoryView = GObject.registerClass(
 class HistoryView extends St.BoxLayout {
@@ -24,6 +25,7 @@ class HistoryView extends St.BoxLayout {
         this._matches = null;
         this._focusedId = null;
         this._focusFromPointer = false;
+        this._ignoreClicksUntil = 0;
         this._fileChecks = new Map();
         this._cancellable = new Gio.Cancellable();
         this._destroyed = false;
@@ -41,13 +43,14 @@ class HistoryView extends St.BoxLayout {
         });
         this._search.clutter_text.connect('text-changed', () => this._runSearch());
         this._search.clutter_text.connect('key-focus-in', () => (this._focusedId = null));
-        this._search.clutter_text.connect('activate', () => {
+        this._search.clutter_text.connect('activate', async () => {
+            await this._runSearch();
             const first = this._shown()[0];
             if (first)
                 this._onPick(first);
         });
         this._search.clutter_text.connect('key-press-event', (_text, event) => {
-            if (event.get_key_symbol() !== Clutter.KEY_Down)
+            if (![Clutter.KEY_Down, Clutter.KEY_Tab].includes(event.get_key_symbol()))
                 return Clutter.EVENT_PROPAGATE;
             this._scrollView.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
             return Clutter.EVENT_STOP;
@@ -72,7 +75,6 @@ class HistoryView extends St.BoxLayout {
         this._render();
     }
 
-    // Typing anywhere in the popup goes to the search field.
     vfunc_key_press_event(event) {
         const char = String.fromCodePoint(Clutter.keysym_to_unicode(event.get_key_symbol()) || 0);
         const modifiers = event.get_state() & (Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD1_MASK);
@@ -83,21 +85,18 @@ class HistoryView extends St.BoxLayout {
         return Clutter.EVENT_STOP;
     }
 
-    // Shows the history and moves the keyboard to the search field (or keeps it on the
-    // row it was on, when refreshing an open popup).
     setItems(items, {keepFocus = false} = {}) {
         this._cancellable.cancel();
         this._cancellable = new Gio.Cancellable();
         this._fileChecks = new Map();
         this._items = items;
-        const focusId = keepFocus ? this._focusedId : null;
-        const row = this._render(focusId);
         if (!keepFocus) {
+            this._focusedId = null;
             this._search.set_text('');
             this._search.grab_key_focus();
-        } else if (row && focusId !== null) {
-            row.grab_key_focus();
+            this._scrollView.vadjustment.value = 0;
         }
+        this._render();
         if (keepFocus && this._search.get_text())
             this._runSearch();
     }
@@ -111,7 +110,6 @@ class HistoryView extends St.BoxLayout {
     _headerButton({label, icon, onClick}) {
         const button = new St.Button({
             style_class: 'winclip-header-button',
-            can_focus: true,
             ...label ? {label} : {child: new St.Icon({icon_name: icon, icon_size: 16})},
         });
         button.connect('clicked', () => onClick());
@@ -137,7 +135,8 @@ class HistoryView extends St.BoxLayout {
         return [...items.filter(i => i.pinned), ...items.filter(i => !i.pinned)];
     }
 
-    _render(focusId) {
+    _render(focusId = this._focusedId) {
+        const hadFocus = this._list.contains(global.stage.get_key_focus());
         this._list.destroy_all_children();
         const items = this._shown();
         const hasPinned = items.some(i => i.pinned);
@@ -160,7 +159,8 @@ class HistoryView extends St.BoxLayout {
         this._scrollView.visible = !empty;
         this._message.visible = empty;
         this._message.text = this._matches ? NO_MATCHES_TEXT : EMPTY_TEXT;
-        return focus ?? first;
+        if (hadFocus)
+            (focus ?? first ?? this._search).grab_key_focus();
     }
 
     _createHeading(text) {
@@ -203,7 +203,10 @@ class HistoryView extends St.BoxLayout {
             can_focus: true,
             x_expand: true,
         });
-        main.connect('clicked', () => this._onPick(item));
+        main.connect('clicked', () => {
+            if (!this._clicksIgnored())
+                this._onPick(item);
+        });
         main.connect('key-focus-in', () => {
             this._focusedId = item.id;
             if (!this._focusFromPointer)
@@ -236,16 +239,19 @@ class HistoryView extends St.BoxLayout {
         return {box, main};
     }
 
-    // One highlight for mouse and keyboard, like GNOME's menus: hovering selects. Rows
-    // selected by the mouse aren't scrolled into view, or the list would move under it.
     _followPointer(button) {
-        button.connect('notify::hover', () => {
-            if (!button.hover || button.has_key_focus())
-                return;
-            this._focusFromPointer = true;
-            button.grab_key_focus();
-            this._focusFromPointer = false;
+        button.connect('motion-event', () => {
+            if (!button.has_key_focus()) {
+                this._focusFromPointer = true;
+                button.grab_key_focus();
+                this._focusFromPointer = false;
+            }
+            return Clutter.EVENT_PROPAGATE;
         });
+    }
+
+    _clicksIgnored() {
+        return GLib.get_monotonic_time() < this._ignoreClicksUntil;
     }
 
     _rowButton(gicon, onClick) {
@@ -255,7 +261,10 @@ class HistoryView extends St.BoxLayout {
             can_focus: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        button.connect('clicked', () => onClick());
+        button.connect('clicked', () => {
+            if (!this._clicksIgnored())
+                onClick();
+        });
         this._followPointer(button);
         return button;
     }
@@ -299,13 +308,16 @@ class HistoryView extends St.BoxLayout {
         const neighbour = shown[index + 1] ?? shown[index - 1];
         this._items = this._items.filter(i => i !== item);
         this._onDelete(item.id);
-        this._render(neighbour?.id)?.grab_key_focus();
+        this._ignoreClicksUntil = GLib.get_monotonic_time() + CLICK_GUARD_US;
+        this._focusedId = neighbour?.id ?? null;
+        this._render();
     }
 
     _togglePinned(item) {
         item.pinned = !item.pinned;
         this._onSetPinned(item.id, item.pinned);
-        this._render(item.id)?.grab_key_focus();
+        this._ignoreClicksUntil = GLib.get_monotonic_time() + CLICK_GUARD_US;
+        this._render(item.id);
     }
 });
 
