@@ -171,7 +171,7 @@ class HistoryView extends St.BoxLayout {
         });
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
 
-        const content = new St.BoxLayout({style_class: 'winclip-item-content'});
+        const content = new St.BoxLayout({style_class: 'winclip-item-content', x_expand: true});
         const fileIcon = isFiles ? new St.Icon({
             icon_name: 'text-x-generic-symbolic',
             style_class: 'winclip-file-icon',
