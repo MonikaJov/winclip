@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- The history opens under a new clipboard icon in the top bar; clicking outside closes it
+- Search field: type to search the whole history
+- Pin and trash buttons on every item, a Clear all button and a settings button
+- The open history updates by itself, e.g. when an image's thumbnail is ready
+- A clear message when WinClip's background service isn't installed
+
 ## 0.5.0
 
 - Images (screenshots, "Copy Image" in a browser) are saved and shown as thumbnails;

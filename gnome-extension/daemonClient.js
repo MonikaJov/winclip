@@ -13,10 +13,13 @@ export class DaemonClient {
     constructor() {
         this._cancellable = new Gio.Cancellable();
         this._failing = false;
+        this._subscriptions = [];
     }
 
     destroy() {
         this._cancellable.cancel();
+        for (const id of this._subscriptions)
+            Gio.DBus.session.signal_unsubscribe(id);
     }
 
     addItem(text, html) {
@@ -61,6 +64,21 @@ export class DaemonClient {
     async getItem(id) {
         const [text, html] = await this._call('GetItem', new GLib.Variant('(t)', [id]), '(ss)');
         return {text, html};
+    }
+
+    async search(query) {
+        const [items] = await this._call('Search', new GLib.Variant('(su)', [query, 0]), '(a(tsbx))');
+        return new Set(items.map(([id]) => id));
+    }
+
+    async clearHistory() {
+        await this._call('ClearHistory', null, '()');
+    }
+
+    onHistoryChanged(callback) {
+        const id = Gio.DBus.session.signal_subscribe(BUS_NAME, INTERFACE, 'HistoryChanged',
+            OBJECT_PATH, null, Gio.DBusSignalFlags.NONE, () => callback());
+        this._subscriptions.push(id);
     }
 
     async deleteItem(id) {

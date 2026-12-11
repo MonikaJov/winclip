@@ -66,19 +66,18 @@ The daemon doesn't autostart. It starts the first time the extension needs it.
 
 ## Usage
 
-Copy text, files or images as usual. To reuse something:
+Copy text, files or images as usual. To reuse something, press **Super+V** or click the
+clipboard icon in the top bar. The history opens under the icon, newest first:
 
-| Key | Action |
-|---|---|
-| **Super+V** | Open the history (newest first) |
-| **↑ / ↓** | Move through items |
-| **Enter** or click | Paste the item into the window you were using |
-| **Ctrl+P** | Pin or unpin the selected item |
-| **Delete** | Remove the selected item |
-| **Esc** or **Super+V** | Close |
+- **Type** to search the whole history; **↓** moves into the results.
+- **Enter** or a click pastes the item into the window you were using.
+- The **pin** button keeps an item (**Ctrl+P** does the same); the **trash** button removes
+  it (**Delete** does the same).
+- **Clear all** removes everything except pinned items; the **gear** opens the settings.
+- **Esc**, **Super+V** or a click outside closes it.
 
-Pinned items are listed in their own section at the top. The limits and clearing the
-history never remove them; only **Delete** does.
+Pinned items are listed in their own section at the top. The limits and **Clear all**
+never remove them; only the trash button does.
 
 WinClip pastes by pressing **Ctrl+V** for you, or **Ctrl+Shift+V** in terminals. It
 can't see terminals built into other apps, such as VS Code's; there, press
@@ -143,6 +142,9 @@ reused. See the security model in
 [ARCHITECTURE.md](ARCHITECTURE.md#security-model) for details.
 
 ## Troubleshooting
+
+**The history says "background service isn't installed".** The extension is there but the
+daemon isn't; run the install command again.
 
 **Super+V opens notifications instead of WinClip.** Check that the extension is running:
 `gnome-extensions info winclip@monikajov.github.io` should say `State: ACTIVE`. If WinClip

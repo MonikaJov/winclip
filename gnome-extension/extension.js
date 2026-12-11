@@ -8,12 +8,15 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ClipboardWatcher} from './clipboardWatcher.js';
 import {DaemonClient, isCancelled} from './daemonClient.js';
-import {HistoryPopup} from './historyPopup.js';
+import {HistoryView} from './historyView.js';
+import {Indicator} from './indicator.js';
 import {Paster} from './paster.js';
 import {Shortcut} from './shortcut.js';
 
 const FILES_MIMETYPE = 'x-special/gnome-copied-files';
 const IMAGE_MIMETYPE = 'image/png';
+const SERVICE_UNKNOWN = 'org.freedesktop.DBus.Error.ServiceUnknown';
+const REFRESH_DELAY_MS = 100;
 
 export default class WinClipExtension extends Extension {
     enable() {
@@ -28,16 +31,35 @@ export default class WinClipExtension extends Extension {
             else
                 this._daemon.addItem(text, html);
         });
-        this._shortcut = new Shortcut(this._settings, () => this._togglePopup());
-        this._popup = null;
-        this._loading = false;
+        const icon = name => new Gio.FileIcon({file: this.dir.resolve_relative_path(`icons/${name}.svg`)});
+        this._view = new HistoryView({
+            icons: {pin: icon('winclip-pin-symbolic'), pinned: icon('winclip-pinned-symbolic')},
+            onPick: item => this._pick(item),
+            onDelete: id => this._delete(id),
+            onSetPinned: (id, pinned) => this._setPinned(id, pinned),
+            onClearAll: () => this._clearAll(),
+            onSearch: query => this._search(query),
+            onOpenSettings: () => {
+                this._indicator.menu.close();
+                this.openPreferences();
+            },
+        });
+        this._indicator = new Indicator(this._view, () => this._load());
+        Main.panel.addToStatusArea(this.uuid, this._indicator);
+        this._shortcut = new Shortcut(this._settings, () => this._indicator.menu.toggle());
+        this._refreshId = 0;
+        this._daemon.onHistoryChanged(() => this._scheduleRefresh());
     }
 
     disable() {
+        if (this._refreshId)
+            GLib.source_remove(this._refreshId);
+        this._refreshId = 0;
         this._shortcut.destroy();
         this._shortcut = null;
-        this._popup?.close();
-        this._popup = null;
+        this._indicator.destroy();
+        this._indicator = null;
+        this._view = null;
         this._watcher.destroy();
         this._watcher = null;
         this._paster.destroy();
@@ -47,48 +69,57 @@ export default class WinClipExtension extends Extension {
         this._settings = null;
     }
 
-    async _togglePopup() {
-        if (this._popup) {
-            this._popup.close();
-            return;
-        }
-        if (this._loading)
-            return;
-
-        this._loading = true;
+    async _load({keepFocus = false} = {}) {
         const daemon = this._daemon;
-        let items;
         try {
-            items = await daemon.getHistory();
+            const items = await daemon.getHistory();
+            if (daemon === this._daemon && this._indicator.menu.isOpen)
+                this._view.setItems(items, {keepFocus});
+        } catch (e) {
+            if (isCancelled(e) || daemon !== this._daemon)
+                return;
+            if (Gio.DBusError.get_remote_error(e) === SERVICE_UNKNOWN) {
+                this._view.showMessage("WinClip's background service isn't installed.\nReinstall WinClip to fix this.");
+            } else {
+                console.warn(`WinClip: loading the history failed: ${e.message}`);
+                this._view.showMessage("Couldn't load the clipboard history.");
+            }
+        }
+    }
+
+    // The daemon announces every change, also those made from the open popup itself;
+    // a short delay merges bursts of them into one reload.
+    _scheduleRefresh() {
+        if (this._refreshId || !this._indicator?.menu.isOpen)
+            return;
+        this._refreshId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, REFRESH_DELAY_MS, () => {
+            this._refreshId = 0;
+            this._load({keepFocus: true});
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    async _search(query) {
+        try {
+            return await this._daemon.search(query);
         } catch (e) {
             if (!isCancelled(e))
-                Main.notifyError('WinClip', `Couldn't load the clipboard history: ${e.message}`);
-            return;
-        } finally {
-            this._loading = false;
+                console.warn(`WinClip: searching failed: ${e.message}`);
+            return new Set();
         }
-        if (daemon !== this._daemon)
-            return;
+    }
 
-        const popup = new HistoryPopup(items, {
-            onPick: item => this._pick(item),
-            onDelete: id => this._delete(id),
-            onSetPinned: (id, pinned) => this._setPinned(id, pinned),
-        });
-        popup.connect('closed', () => {
-            if (this._popup === popup)
-                this._popup = null;
-        });
-        if (popup.open()) {
-            this._popup = popup;
-        } else {
-            console.warn('WinClip: could not open the history popup, another dialog has the keyboard');
-            popup.destroy();
+    async _clearAll() {
+        try {
+            await this._daemon.clearHistory();
+        } catch (e) {
+            if (!isCancelled(e))
+                console.warn(`WinClip: clearing the history failed: ${e.message}`);
         }
     }
 
     async _pick(item) {
-        this._popup?.close();
+        this._indicator.menu.close();
         const clipboard = St.Clipboard.get_default();
         try {
             const autoPaste = this._settings?.get_boolean('auto-paste');

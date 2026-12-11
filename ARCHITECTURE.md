@@ -74,7 +74,8 @@ packaging/         Flatpak, AUR, .deb (not started)
 - Drops anything carrying a password-manager hint (e.g.
   `x-kde-passwordManagerHint`) **before** it reaches the daemon. This is best-effort:
   there is no universal standard for the hint.
-- Registers the hotkey (default `Super+V`) and renders the overlay as Shell UI.
+- Registers the hotkey (default `Super+V`) and a top-bar icon, and renders the history as
+  a Shell dropdown menu under that icon.
 - Phase 1 selection only puts the item back on the clipboard; the user presses Ctrl+V.
 
 ## Security model

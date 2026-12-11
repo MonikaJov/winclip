@@ -1,12 +1,45 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-.winclip-popup .modal-dialog-content-box {
-    padding: 12px;
+.winclip-view {
+    width: 480px;
 }
 
 .winclip-scroll {
-    width: 480px;
     max-height: 420px;
+}
+
+.winclip-header {
+    spacing: 6px;
+    padding-bottom: 8px;
+}
+
+.winclip-search {
+    min-height: 28px;
+}
+
+.winclip-search-icon {
+    icon-size: 16px;
+    padding: 0 4px;
+}
+
+.winclip-header-button,
+.winclip-row-button {
+    padding: 6px 8px;
+    border-radius: 8px;
+}
+
+.winclip-row-button {
+    padding: 5px 3px;
+}
+
+.winclip-header-button:hover,
+.winclip-header-button:focus,
+.winclip-row-button:focus {
+    background-color: rgba(128, 128, 128, 0.25);
+}
+
+.winclip-row {
+    spacing: 0;
 }
 
 .winclip-list {
@@ -18,18 +51,12 @@
     border-radius: 10px;
 }
 
-.winclip-item:hover,
 .winclip-item:focus {
     background-color: rgba(128, 128, 128, 0.25);
 }
 
 .winclip-item-content {
     spacing: 8px;
-}
-
-.winclip-pin {
-    icon-size: 16px;
-    color: #888888;
 }
 
 .winclip-file-icon {
