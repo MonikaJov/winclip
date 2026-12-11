@@ -14,7 +14,7 @@ EXTENSION_SCHEMA := schemas/org.gnome.shell.extensions.winclip.gschema.xml
 all: build
 
 build:
-	cargo build --release --locked --manifest-path daemon/Cargo.toml
+	cd daemon && cargo build --release --locked
 
 stage: build
 	rm -rf $(STAGE)

@@ -26,7 +26,11 @@ class HistoryView extends St.BoxLayout {
         this._focusFromPointer = false;
         this._fileChecks = new Map();
         this._cancellable = new Gio.Cancellable();
-        this.connect('destroy', () => this._cancellable.cancel());
+        this._destroyed = false;
+        this.connect('destroy', () => {
+            this._destroyed = true;
+            this._cancellable.cancel();
+        });
 
         this._search = new St.Entry({
             hint_text: 'Search',
@@ -36,6 +40,7 @@ class HistoryView extends St.BoxLayout {
             primary_icon: new St.Icon({icon_name: 'system-search-symbolic', style_class: 'winclip-search-icon'}),
         });
         this._search.clutter_text.connect('text-changed', () => this._runSearch());
+        this._search.clutter_text.connect('key-focus-in', () => (this._focusedId = null));
         this._search.clutter_text.connect('activate', () => {
             const first = this._shown()[0];
             if (first)
@@ -121,7 +126,7 @@ class HistoryView extends St.BoxLayout {
             return;
         }
         const ids = await this._onSearch(query);
-        if (query === this._search.get_text().trim()) {
+        if (!this._destroyed && query === this._search.get_text().trim()) {
             this._matches = ids;
             this._render();
         }
