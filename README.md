@@ -73,7 +73,10 @@ clipboard icon in the top bar. The history opens under the icon, newest first:
 - **Enter** or a click pastes the item into the window you were using.
 - The **pin** button keeps an item (**Ctrl+P** does the same); the **trash** button removes
   it (**Delete** does the same).
-- **Clear all** removes everything except pinned items; the **gear** opens the settings.
+- The **gear** next to the search field opens the settings.
+- At the bottom right: **Clear all** removes everything except pinned items; the
+  **incognito** button (hat and glasses) turns on private mode, so new copies aren't saved
+  until you press it again and the top-bar icon changes to it as a reminder.
 - **Esc**, **Super+V** or a click outside closes it.
 
 Pinned items are listed in their own section at the top. The limits and **Clear all**
@@ -109,6 +112,9 @@ Open **Extensions** → WinClip's gear icon, or run
 - **Shortcut**: click the row and press a new combination (must include Ctrl, Alt or
   Super). Backspace restores Super+V.
 - **Paste automatically** (on by default): when off, picking an item only copies it.
+- **Private mode** (off by default): the same as the incognito button in the history.
+- **Clear history at login** (off by default): removes everything except pinned items each
+  time you log in.
 - **Items to keep** (default 25), **Keep items for (days)** (default 0 = no age limit),
   **Largest item (KB)** (default 1024, for text and file lists), **Largest image (MB)**
   (default 10).
@@ -128,10 +134,13 @@ files. Your history stays; delete it with `rm -rf ~/.local/share/winclip`.
 
 ## A note on sensitive content
 
-WinClip skips clipboard items that carry a password-manager "don't record this" hint.
-There is no universal standard for that hint, so this is **best-effort, not a
-guarantee**. Don't rely on it for high-stakes secrets until stronger protections
-(encryption at rest, auto-expiry, per-app exclusions) land.
+WinClip skips clipboard items that carry the password-manager "don't record this" hint
+(`x-kde-passwordManagerHint`). KeePassXC, KDE Wallet, QtPass and Bitwarden's desktop app set
+it; Chrome and other Chromium-based browsers don't. It's the only such hint on Linux, so
+this is **best-effort, not a guarantee**: before copying something secret from an app that
+doesn't set it, turn on **private mode** first. **Clear history at login** also keeps such
+copies from outliving your session. Don't rely on the hint for high-stakes secrets until
+stronger protections (encryption at rest, auto-expiry, per-app exclusions) land.
 
 Your history is private from other user accounts and from most sandboxed (Flatpak/Snap)
 apps, but **any regular program running as you can read it**, as can sandboxed apps that

@@ -43,6 +43,11 @@ Selecting text without copying (middle-click paste) must **not** add anything.
       the pin turns from outline to filled; doing it again moves it back
 - [ ] **Clear all** removes everything except pinned items, and the list updates at once
 - [ ] The gear opens the settings window
+- [ ] **Private mode** (incognito button): the button is highlighted, a note appears at the
+      bottom left and the top-bar icon becomes the incognito icon; new copies aren't saved;
+      pressing it again (or the setting) turns it off
+- [ ] **Clear history at login** on: after logging out and back in only pinned items are
+      left; locking and unlocking the screen doesn't clear anything
 - [ ] Copying an image while the history is open shows it with its thumbnail a moment
       later, without reopening
 - [ ] With the daemon's start file renamed and the daemon stopped, the history shows

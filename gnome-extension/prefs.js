@@ -17,6 +17,7 @@ export default class WinClipPreferences extends ExtensionPreferences {
         const page = new Adw.PreferencesPage();
         page.add(createShortcutGroup(settings));
         page.add(createPastingGroup(settings));
+        page.add(createPrivacyGroup(settings));
         page.add(limits.widget);
         window.add(page);
         window.default_height = -1;
@@ -38,5 +39,23 @@ function createPastingGroup(settings) {
 
     const group = new Adw.PreferencesGroup({title: 'Pasting'});
     group.add(row);
+    return group;
+}
+
+function createPrivacyGroup(settings) {
+    const privateMode = new Adw.SwitchRow({
+        title: 'Private mode',
+        subtitle: "New copies aren't saved until you turn this off",
+    });
+    settings.bind('private-mode', privateMode, 'active', Gio.SettingsBindFlags.DEFAULT);
+    const clearOnLogin = new Adw.SwitchRow({
+        title: 'Clear history at login',
+        subtitle: 'Pinned items are kept',
+    });
+    settings.bind('clear-on-login', clearOnLogin, 'active', Gio.SettingsBindFlags.DEFAULT);
+
+    const group = new Adw.PreferencesGroup({title: 'Privacy'});
+    group.add(privateMode);
+    group.add(clearOnLogin);
     return group;
 }
