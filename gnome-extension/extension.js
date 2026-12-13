@@ -18,6 +18,9 @@ const IMAGE_MIMETYPE = 'image/png';
 const SERVICE_UNKNOWN = 'org.freedesktop.DBus.Error.ServiceUnknown';
 const REFRESH_DELAY_MS = 100;
 
+// enable() also runs after every screen unlock; this module stays loaded for the whole login.
+let startedThisLogin = false;
+
 export default class WinClipExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
@@ -30,10 +33,11 @@ export default class WinClipExtension extends Extension {
                 this._daemon.addImage(image);
             else
                 this._daemon.addItem(text, html);
-        });
+        }, () => this._settings.get_boolean('private-mode'));
         const icon = name => new Gio.FileIcon({file: this.dir.resolve_relative_path(`icons/${name}.svg`)});
+        const privateIcon = icon('winclip-private-symbolic');
         this._view = new HistoryView({
-            icons: {pin: icon('winclip-pin-symbolic'), pinned: icon('winclip-pinned-symbolic')},
+            icons: {pin: icon('winclip-pin-symbolic'), pinned: icon('winclip-pinned-symbolic'), private: privateIcon, settings: icon('winclip-settings-symbolic')},
             onPick: item => this._pick(item),
             onDelete: id => this._delete(id),
             onSetPinned: (id, pinned) => this._setPinned(id, pinned),
@@ -43,12 +47,26 @@ export default class WinClipExtension extends Extension {
                 this._indicator.menu.close();
                 this.openPreferences();
             },
+            onTogglePrivate: () => this._settings.set_boolean('private-mode', !this._settings.get_boolean('private-mode')),
         });
-        this._indicator = new Indicator(this._view, () => this._load());
+        this._indicator = new Indicator(this._view, {normal: new Gio.ThemedIcon({name: 'edit-paste-symbolic'}), private: privateIcon}, () => this._load());
         Main.panel.addToStatusArea(this.uuid, this._indicator);
+        const showPrivate = () => {
+            const isPrivate = this._settings.get_boolean('private-mode');
+            this._indicator.setPrivate(isPrivate);
+            this._view.setPrivate(isPrivate);
+        };
+        this._settings.connectObject('changed::private-mode', showPrivate, this);
+        showPrivate();
         this._shortcut = new Shortcut(this._settings, () => this._indicator.menu.toggle());
         this._refreshId = 0;
         this._daemon.onHistoryChanged(() => this._scheduleRefresh());
+
+        if (!startedThisLogin) {
+            startedThisLogin = true;
+            if (this._settings.get_boolean('clear-on-login'))
+                this._clearAll();
+        }
     }
 
     disable() {
@@ -66,6 +84,7 @@ export default class WinClipExtension extends Extension {
         this._paster = null;
         this._daemon.destroy();
         this._daemon = null;
+        this._settings.disconnectObject(this);
         this._settings = null;
     }
 
@@ -114,7 +133,7 @@ export default class WinClipExtension extends Extension {
             await this._daemon.clearHistory();
         } catch (e) {
             if (!isCancelled(e))
-                console.warn(`WinClip: clearing the history failed: ${e.message}`);
+                Main.notifyError('WinClip', `Couldn't clear the history: ${e.message}`);
         }
     }
 

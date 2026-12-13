@@ -9,12 +9,30 @@
 }
 
 .winclip-header {
-    spacing: 6px;
     padding-bottom: 8px;
 }
 
+.winclip-header-side {
+    width: 44px;
+}
+
 .winclip-search {
-    min-height: 28px;
+    padding: 10px 9px;
+}
+
+.winclip-footer {
+    spacing: 6px;
+    padding-top: 8px;
+}
+
+.winclip-clear-button {
+    border-radius: 999px;
+    padding: 4px 16px;
+}
+
+.winclip-icon-button {
+    padding: 8px;
+    border-radius: 999px;
 }
 
 .winclip-search-icon {
@@ -22,7 +40,6 @@
     padding: 0 4px;
 }
 
-.winclip-header-button,
 .winclip-row-button {
     padding: 6px 8px;
     border-radius: 8px;
@@ -32,10 +49,14 @@
     padding: 5px 3px;
 }
 
-.winclip-header-button:hover,
-.winclip-header-button:focus,
+.winclip-icon-button:hover,
+.winclip-icon-button:focus,
 .winclip-row-button:focus {
     background-color: rgba(128, 128, 128, 0.25);
+}
+
+.winclip-icon-button:checked {
+    background-color: rgba(128, 128, 128, 0.5);
 }
 
 .winclip-row {
@@ -68,6 +89,11 @@
 }
 
 .winclip-missing StLabel {
+    color: #888888;
+}
+
+.winclip-private-note {
+    padding: 0 4px;
     color: #888888;
 }
 

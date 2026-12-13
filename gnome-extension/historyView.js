@@ -14,7 +14,7 @@ const CLICK_GUARD_US = 400 * 1000;
 
 export const HistoryView = GObject.registerClass(
 class HistoryView extends St.BoxLayout {
-    _init({icons, onPick, onDelete, onSetPinned, onClearAll, onSearch, onOpenSettings}) {
+    _init({icons, onPick, onDelete, onSetPinned, onClearAll, onSearch, onOpenSettings, onTogglePrivate}) {
         super._init({vertical: true, style_class: 'winclip-view'});
         this._icons = icons;
         this._onPick = onPick;
@@ -56,10 +56,25 @@ class HistoryView extends St.BoxLayout {
             return Clutter.EVENT_STOP;
         });
 
+        const clearButton = new St.Button({style_class: 'button winclip-clear-button', label: 'Clear all'});
+        clearButton.connect('clicked', () => onClearAll());
+        this._privateButton = this._iconButton(icons.private, onTogglePrivate);
+        this._privateNote = new St.Label({
+            text: "Private mode: new copies aren't saved",
+            style_class: 'winclip-private-note',
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        const footer = new St.BoxLayout({style_class: 'winclip-footer'});
+        footer.add_child(this._privateNote);
+        footer.add_child(new St.Widget({x_expand: true}));
+        footer.add_child(clearButton);
+        footer.add_child(this._privateButton);
         const header = new St.BoxLayout({style_class: 'winclip-header'});
         header.add_child(this._search);
-        header.add_child(this._headerButton({label: 'Clear all', onClick: onClearAll}));
-        header.add_child(this._headerButton({icon: 'emblem-system-symbolic', onClick: onOpenSettings}));
+        const settingsButton = this._iconButton(icons.settings, onOpenSettings);
+        settingsButton.set({x_expand: true, x_align: Clutter.ActorAlign.END});
+        header.add_child(new St.Bin({style_class: 'winclip-header-side', child: settingsButton}));
 
         this._list = new St.BoxLayout({vertical: true, style_class: 'winclip-list'});
         this._scrollView = new St.ScrollView({
@@ -72,6 +87,7 @@ class HistoryView extends St.BoxLayout {
         this.add_child(header);
         this.add_child(this._scrollView);
         this.add_child(this._message);
+        this.add_child(footer);
         this._render();
     }
 
@@ -101,16 +117,25 @@ class HistoryView extends St.BoxLayout {
             this._runSearch();
     }
 
+    setPrivate(isPrivate) {
+        this._privateNote.visible = isPrivate;
+        if (isPrivate)
+            this._privateButton.add_style_pseudo_class('checked');
+        else
+            this._privateButton.remove_style_pseudo_class('checked');
+    }
+
     showMessage(text) {
         this._items = [];
         this._render();
         this._message.text = text;
     }
 
-    _headerButton({label, icon, onClick}) {
+    _iconButton(gicon, onClick) {
         const button = new St.Button({
-            style_class: 'winclip-header-button',
-            ...label ? {label} : {child: new St.Icon({icon_name: icon, icon_size: 16})},
+            style_class: 'winclip-icon-button',
+            y_align: Clutter.ActorAlign.CENTER,
+            child: new St.Icon({gicon, icon_size: 16}),
         });
         button.connect('clicked', () => onClick());
         return button;

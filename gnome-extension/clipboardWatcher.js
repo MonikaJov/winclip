@@ -15,14 +15,15 @@ const MAX_READ_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_READ_BYTES = 50 * 1024 * 1024;
 
 export class ClipboardWatcher {
-    constructor(onCopy) {
+    constructor(onCopy, isPrivate) {
         this._onCopy = onCopy;
+        this._isPrivate = isPrivate;
         this._selection = global.display.get_selection();
         this._cancellable = new Gio.Cancellable();
         this._latestRead = 0;
         this._ignoring = false;
         this._ownerChangedId = this._selection.connect('owner-changed', (_selection, type) => {
-            if (type === CLIPBOARD && !this._ignoring)
+            if (type === CLIPBOARD && !this._ignoring && !this._isPrivate())
                 this._read().catch(e => console.error(`WinClip: reading the clipboard failed: ${e.message}`));
         });
     }
@@ -44,6 +45,11 @@ export class ClipboardWatcher {
         }
     }
 
+    _save(item) {
+        if (!this._isPrivate())
+            this._onCopy(item);
+    }
+
     async _read() {
         const readId = ++this._latestRead;
         const mimetypes = this._selection.get_mimetypes(CLIPBOARD);
@@ -57,7 +63,7 @@ export class ClipboardWatcher {
                 return;
             const files = parseLocalFiles(uriBytes);
             if (files) {
-                this._onCopy({files});
+                this._save({files});
                 return;
             }
         }
@@ -79,13 +85,13 @@ export class ClipboardWatcher {
 
         const text = trimNul(new TextDecoder('utf-8').decode(textBytes));
         if (text)
-            this._onCopy({text, html: decodeHtml(htmlBytes)});
+            this._save({text, html: decodeHtml(htmlBytes)});
     }
 
     async _readImage(readId) {
         const png = await this._transfer(IMAGE_MIMETYPE, MAX_IMAGE_READ_BYTES);
         if (png && png.length > 0 && readId === this._latestRead)
-            this._onCopy({image: png});
+            this._save({image: png});
     }
 
     _transfer(mimetype, maxBytes = MAX_READ_BYTES) {

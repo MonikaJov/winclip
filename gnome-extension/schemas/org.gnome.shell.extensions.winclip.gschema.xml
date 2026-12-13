@@ -10,6 +10,14 @@
       <default>[]</default>
       <summary>Shortcuts removed from GNOME's notification list, given back on disable</summary>
     </key>
+    <key name="private-mode" type="b">
+      <default>false</default>
+      <summary>Don't save new copies</summary>
+    </key>
+    <key name="clear-on-login" type="b">
+      <default>false</default>
+      <summary>Remove unpinned items once at every login</summary>
+    </key>
     <key name="auto-paste" type="b">
       <default>true</default>
       <summary>Paste the picked item into the focused window</summary>

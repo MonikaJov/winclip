@@ -7,12 +7,12 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 export const Indicator = GObject.registerClass(
 class Indicator extends PanelMenu.Button {
-    _init(view, onOpen) {
+    _init(view, icons, onOpen) {
         super._init(0.5, 'WinClip');
-        this.add_child(new St.Icon({
-            icon_name: 'edit-paste-symbolic',
-            style_class: 'system-status-icon',
-        }));
+        this._icon = new St.Icon({style_class: 'system-status-icon'});
+        this.add_child(this._icon);
+        this._icons = icons;
+        this.setPrivate(false);
 
         const section = new PopupMenu.PopupMenuSection();
         section.actor.add_child(view);
@@ -22,5 +22,9 @@ class Indicator extends PanelMenu.Button {
             if (open)
                 onOpen();
         });
+    }
+
+    setPrivate(isPrivate) {
+        this._icon.gicon = isPrivate ? this._icons.private : this._icons.normal;
     }
 });

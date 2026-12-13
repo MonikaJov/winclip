@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- Private mode (incognito button): new copies aren't saved until you turn it off; the top-bar icon
+  turns into the incognito icon while it's on
+- New setting: Clear history at login (pinned items are kept)
+- Security: updated the bundled SQLite (RUSTSEC-2026-0459)
+
 ## 0.6.1
 
 - Fix WinClip failing to start after logging in, which left Super+V doing nothing
